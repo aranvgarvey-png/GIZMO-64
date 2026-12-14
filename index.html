@@ -1,641 +1,306 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GIZMO 64</title>
-
+<meta name="claude:search" content="A small 3D platformer in the style of Nintendo 64 games. You play Gizmo, a duck in a purple beanie, collecting 35 turnips on a grassy island. Move with WASD or by clicking anywhere on the ground, jump and double jump onto platforms, and toggle chiptune background music.">
 <style>
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  overflow: hidden;
-  font-family: Arial, sans-serif;
-  background: #87ceeb;
-}
-
-#ui {
-  position: absolute;
-  top: 20px;
-  left: 20px;
-  color: white;
-  font-size: 25px;
-  font-weight: bold;
-  text-shadow: 3px 3px #333;
-  z-index: 2;
-  pointer-events: none;
-}
-
-#title {
-  position: absolute;
-  top: 15px;
-  width: 100%;
-  text-align: center;
-  font-size: 40px;
-  font-weight: 1000;
-  color: #ffe34b;
-  text-shadow: 4px 4px #78421e;
-  pointer-events: none;
-}
-
-#help {
-  position: absolute;
-  bottom: 20px;
-  left: 20px;
-  color: white;
-  text-shadow: 2px 2px #333;
-  font-size: 14px;
-  line-height: 1.6;
-  pointer-events: none;
-}
-
-#message {
-  position: absolute;
-  top: 45%;
-  width: 100%;
-  text-align: center;
-  color: white;
-  font-size: 32px;
-  font-weight: bold;
-  text-shadow: 3px 3px #333;
-  pointer-events: none;
-}
+* { box-sizing: border-box; }
+body { margin:0; overflow:hidden; font-family:Arial,sans-serif; background:#87ceeb; }
+#ui { position:absolute; top:20px; left:20px; color:#fff; font-size:25px; font-weight:bold; text-shadow:3px 3px #333; z-index:2; pointer-events:none; }
+#title { position:absolute; top:15px; width:100%; text-align:center; font-size:40px; font-weight:1000; color:#ffe34b; text-shadow:4px 4px #78421e; pointer-events:none; }
+#help { position:absolute; bottom:20px; left:20px; color:#fff; text-shadow:2px 2px #333; font-size:14px; line-height:1.6; pointer-events:none; }
+#message { position:absolute; top:45%; width:100%; text-align:center; color:#fff; font-size:32px; font-weight:bold; text-shadow:3px 3px #333; pointer-events:none; }
+#musicControl { position:absolute; top:20px; right:20px; z-index:10; color:#fff; font-weight:bold; text-shadow:2px 2px #333; background:rgba(0,0,0,.35); padding:12px; border-radius:12px; }
+#musicButton { padding:8px 12px; border:0; border-radius:8px; cursor:pointer; font-weight:bold; }
+canvas { cursor:pointer; }
 </style>
 </head>
-
 <body>
 
 <div id="title">GIZMO 64 🦆</div>
-
-<div id="ui">
-🥬 TURNIPS: <span id="score">0</span>/35
-</div>
-
+<div id="ui">🥬 TURNIPS: <span id="score">0</span>/35</div>
 <div id="help">
+CLICK - Walk to that spot<br>
 WASD - Move<br>
 SPACE - Jump / Double Jump<br>
 SHIFT - Run<br>
 ← → - Rotate Camera<br>
 ↑ ↓ - Camera Height
 </div>
-
 <div id="message">COLLECT THE TURNIPS!</div>
 
-<div id="musicControl" style="
-  position:absolute;
-  top:20px;
-  right:20px;
-  z-index:10;
-  color:white;
-  font-family:Arial;
-  font-weight:bold;
-  text-shadow:2px 2px #333;
-  background:rgba(0,0,0,0.35);
-  padding:12px;
-  border-radius:12px;
-">
-  <button id="musicButton" style="
-    padding:8px 12px;
-    border:0;
-    border-radius:8px;
-    cursor:pointer;
-    font-weight:bold;
-  ">PLAY MUSIC</button>
-
+<div id="musicControl">
+  <button id="musicButton">PLAY MUSIC</button>
   <br><br>
-
-  ?? <input
-    id="musicVolume"
-    type="range"
-    min="0"
-    max="1"
-    step="0.05"
-    value="0.3"
-  >
+  🔊 <input id="musicVolume" type="range" min="0" max="1" step="0.05" value="0.3">
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
 <script>
 
-// =====================================
-// GAME SETUP
-// =====================================
-
+// ===== GAME SETUP =====
 const scene = new THREE.Scene();
-
 scene.background = new THREE.Color(0x87ceeb);
-
 scene.fog = new THREE.Fog(0x87ceeb,45,110);
 
-const camera = new THREE.PerspectiveCamera(
-  70,
-  window.innerWidth / window.innerHeight,
-  0.1,
-  200
-);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 200);
 
-const renderer = new THREE.WebGLRenderer({
-  antialias: true
-});
-
-renderer.setSize(
-  window.innerWidth,
-  window.innerHeight
-);
-
-renderer.setPixelRatio(
-  Math.min(window.devicePixelRatio,2)
-);
-
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputEncoding = THREE.sRGBEncoding;
-
 document.body.appendChild(renderer.domElement);
 
-
-// =====================================
-// LIGHTING
-// =====================================
-
-scene.add(
-  new THREE.HemisphereLight(
-    0xffffff,
-    0x557744,
-    1.8
-  )
-);
-
-const sun = new THREE.DirectionalLight(
-  0xffffff,
-  1.5
-);
-
+// ===== LIGHTING =====
+scene.add(new THREE.HemisphereLight(0xffffff,0x557744,1.8));
+const sun = new THREE.DirectionalLight(0xffffff,1.5);
 sun.position.set(10,25,10);
 sun.castShadow = true;
-
 scene.add(sun);
 
+// ===== MATERIALS =====
+const grassMat = new THREE.MeshBasicMaterial({color:0x55bb44});
+const yellow = new THREE.MeshLambertMaterial({color:0xffdd33});
+const orange = new THREE.MeshLambertMaterial({color:0xff8800});
+const white = new THREE.MeshLambertMaterial({color:0xffffff});
+const black = new THREE.MeshLambertMaterial({color:0x111111});
+const wood = new THREE.MeshBasicMaterial({color:0x754421});
+const leaves = new THREE.MeshBasicMaterial({color:0x168b32});
+const platformMat = new THREE.MeshBasicMaterial({color:0x9b713b});
 
-// =====================================
-// MATERIALS
-// =====================================
-
-const grassMat = new THREE.MeshBasicMaterial({
-  color: 0x55bb44
-});
-
-const yellow = new THREE.MeshLambertMaterial({
-  color: 0xffdd33
-});
-
-const orange = new THREE.MeshLambertMaterial({
-  color: 0xff8800
-});
-
-const white = new THREE.MeshLambertMaterial({
-  color: 0xffffff
-});
-
-const black = new THREE.MeshLambertMaterial({
-  color: 0x111111
-});
-
-const wood = new THREE.MeshBasicMaterial({
-  color: 0x754421
-});
-
-const leaves = new THREE.MeshBasicMaterial({
-  color: 0x168b32
-});
-
-const platformMat = new THREE.MeshBasicMaterial({
-  color: 0x9b713b
-});
-
-
-// =====================================
-// ISLAND
-// =====================================
-
-const ground = new THREE.Mesh(
-  new THREE.BoxGeometry(100,2,100),
-  grassMat
-);
-
+// ===== ISLAND =====
+const ground = new THREE.Mesh(new THREE.BoxGeometry(100,2,100), grassMat);
 ground.position.y = -1;
-
 scene.add(ground);
 
-
-// =====================================
-// TREES
-// =====================================
-
-// =====================================
-// GIZMO VILLAGE
-// =====================================
-
-const village = new THREE.Group();
-scene.add(village);
+// ===== TREES =====
 function tree(x,z) {
-
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(.3,.4,2,6),
-    wood
-  );
-
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.3,.4,2,6), wood);
   trunk.position.set(x,1,z);
-
   scene.add(trunk);
-
-  const top = new THREE.Mesh(
-    new THREE.ConeGeometry(2,4,7),
-    leaves
-  );
-
+  const top = new THREE.Mesh(new THREE.ConeGeometry(2,4,7), leaves);
   top.position.set(x,3.5,z);
-
   scene.add(top);
 }
-
 for(let i=0;i<35;i++) {
-
   const a = Math.random()*Math.PI*2;
   const r = 15+Math.random()*30;
-
-  tree(
-    Math.cos(a)*r,
-    Math.sin(a)*r
-  );
+  tree(Math.cos(a)*r, Math.sin(a)*r);
 }
 
-
-// =====================================
-// CLOUDS
-// =====================================
-
+// ===== CLOUDS =====
 for(let i=0;i<15;i++) {
-
   const cloud = new THREE.Group();
-
   for(let j=0;j<4;j++) {
-
-    const puff = new THREE.Mesh(
-      new THREE.SphereGeometry(1.5,8,6),
-      white
-    );
-
-    puff.position.set(
-      j*1.3,
-      Math.random()*.5,
-      0
-    );
-
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(1.5,8,6), white);
+    puff.position.set(j*1.3, Math.random()*.5, 0);
     cloud.add(puff);
   }
-
-  cloud.position.set(
-    Math.random()*100-50,
-    15+Math.random()*10,
-    Math.random()*100-50
-  );
-
+  cloud.position.set(Math.random()*100-50, 15+Math.random()*10, Math.random()*100-50);
   scene.add(cloud);
 }
 
-
-// =====================================
-// GIZMO THE DUCK
-// =====================================
-
+// ===== GIZMO THE DUCK =====
 const gizmo = new THREE.Group();
-
 scene.add(gizmo);
 
-function sphere(
-  parent,
-  x,y,z,
-  sx,sy,sz,
-  mat
-) {
-
-  const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(1,16,12),
-    mat
-  );
-
+function sphere(parent,x,y,z,sx,sy,sz,mat) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1,16,12), mat);
   mesh.position.set(x,y,z);
-
   mesh.scale.set(sx,sy,sz);
-
   mesh.castShadow = true;
-
   parent.add(mesh);
-
   return mesh;
 }
 
-// Body
-sphere(gizmo,0,1,0,.65,.65,.8,yellow);
+sphere(gizmo,0,1,0,.65,.65,.8,yellow);       // body
+sphere(gizmo,0,2,-.3,.55,.55,.55,yellow);    // head
 
-// Head
-sphere(gizmo,0,2,-.3,.55,.55,.55,yellow);
-// =====================================
-// GIZMO'S CUSTOM PURPLE BEANIE ??
-// =====================================
+// Purple beanie
+const purpleMat = new THREE.MeshLambertMaterial({color:0x8e44ff});
+const yellowHatMat = new THREE.MeshLambertMaterial({color:0xe6b800});
 
-const purpleMat = new THREE.MeshLambertMaterial({
-  color: 0x8e44ff
-});
-
-const yellowHatMat = new THREE.MeshLambertMaterial({
-  color: 0xe6b800
-});
-
-// Hat dome
-const hat = new THREE.Mesh(
-  new THREE.SphereGeometry(.48,16,12),
-  purpleMat
-);
-
+const hat = new THREE.Mesh(new THREE.SphereGeometry(.48,16,12), purpleMat);
 hat.scale.set(1,0.65,1);
 hat.position.set(0,2.48,-0.3);
 gizmo.add(hat);
 
-// Yellow folded rim
-const rim = new THREE.Mesh(
-  new THREE.CylinderGeometry(.47,.47,.16,16),
-  yellowHatMat
-);
-
+const rim = new THREE.Mesh(new THREE.CylinderGeometry(.47,.47,.16,16), yellowHatMat);
 rim.position.set(0,2.27,-0.3);
 gizmo.add(rim);
 
-// Yellow bobble
-const bobble = new THREE.Mesh(
-  new THREE.SphereGeometry(.12,12,10),
-  yellowHatMat
-);
-
+const bobble = new THREE.Mesh(new THREE.SphereGeometry(.12,12,10), yellowHatMat);
 bobble.position.set(0,2.84,-0.3);
 gizmo.add(bobble);
 
-// Yellow G on front
 const gCanvas = document.createElement("canvas");
 gCanvas.width = 128;
 gCanvas.height = 128;
-
 const ctx = gCanvas.getContext("2d");
-
 ctx.clearRect(0,0,128,128);
-
 ctx.fillStyle = "#ffdd33";
 ctx.font = "bold 100px Arial";
 ctx.textAlign = "center";
 ctx.textBaseline = "middle";
 ctx.fillText("G",64,65);
 
-const gTexture = new THREE.CanvasTexture(gCanvas);
-
 const gMaterial = new THREE.MeshBasicMaterial({
-  map: gTexture,
+  map: new THREE.CanvasTexture(gCanvas),
   transparent: true,
   side: THREE.DoubleSide
 });
-
-const gLetter = new THREE.Mesh(
-  new THREE.PlaneGeometry(.38,.38),
-  gMaterial
-);
-
+const gLetter = new THREE.Mesh(new THREE.PlaneGeometry(.38,.38), gMaterial);
 gLetter.rotation.y = Math.PI;
-
 gLetter.position.set(0,2.49,-0.80);
 gizmo.add(gLetter);
+
 // Eyes
 sphere(gizmo,-.2,2.1,-.78,.11,.14,.08,white);
 sphere(gizmo,.2,2.1,-.78,.11,.14,.08,white);
-
 sphere(gizmo,-.2,2.1,-.85,.055,.07,.04,black);
 sphere(gizmo,.2,2.1,-.85,.055,.07,.04,black);
 
 // Beak
-const beak = new THREE.Mesh(
-  new THREE.ConeGeometry(.22,.45,5),
-  orange
-);
-
+const beak = new THREE.Mesh(new THREE.ConeGeometry(.22,.45,5), orange);
 beak.rotation.x = Math.PI/2;
-
 beak.position.set(0,1.95,-.95);
-
 gizmo.add(beak);
 
-// Wings
-const leftWing = sphere(
-  gizmo,-.65,1.15,0,.2,.4,.4,yellow
-);
+// Wings & feet
+const leftWing = sphere(gizmo,-.65,1.15,0,.2,.4,.4,yellow);
+const rightWing = sphere(gizmo,.65,1.15,0,.2,.4,.4,yellow);
+const leftFoot = sphere(gizmo,-.3,.35,-.1,.18,.12,.3,orange);
+const rightFoot = sphere(gizmo,.3,.35,-.1,.18,.12,.3,orange);
 
-const rightWing = sphere(
-  gizmo,.65,1.15,0,.2,.4,.4,yellow
-);
-
-// Feet
-const leftFoot = sphere(
-  gizmo,-.3,.35,-.1,.18,.12,.3,orange
-);
-
-const rightFoot = sphere(
-  gizmo,.3,.35,-.1,.18,.12,.3,orange
-);
-
-
-// =====================================
-// TURNIPS
-// =====================================
-
+// ===== TURNIPS =====
 const turnips = [];
-
-const leafMat = new THREE.MeshBasicMaterial({
-  color: 0x159c38
-});
+const leafMat = new THREE.MeshBasicMaterial({color:0x159c38});
 
 function makeTurnip(x,z) {
-
   const group = new THREE.Group();
-
   const root = new THREE.Mesh(
     new THREE.SphereGeometry(.35,10,8),
-    new THREE.MeshBasicMaterial({
-      color: 0xf2e5df
-    })
+    new THREE.MeshBasicMaterial({color:0xf2e5df})
   );
-
   root.scale.set(.8,1.1,.8);
-
   group.add(root);
 
-  const top = new THREE.Mesh(
-    new THREE.ConeGeometry(.18,.35,6),
-    leafMat
-  );
-
+  const top = new THREE.Mesh(new THREE.ConeGeometry(.18,.35,6), leafMat);
   top.position.y = .38;
-
   group.add(top);
 
   for(let i=0;i<3;i++) {
-
-    const leaf = new THREE.Mesh(
-      new THREE.SphereGeometry(.13,6,5),
-      leafMat
-    );
-
-    leaf.position.set(
-      Math.sin(i*2)*.15,
-      .48,
-      Math.cos(i*2)*.15
-    );
-
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(.13,6,5), leafMat);
+    leaf.position.set(Math.sin(i*2)*.15, .48, Math.cos(i*2)*.15);
     leaf.scale.set(.5,1.8,.5);
-
     group.add(leaf);
   }
 
   group.position.set(x,.5,z);
-
   scene.add(group);
-
   turnips.push(group);
 }
 
 for(let i=0;i<35;i++) {
-
   const a = Math.random()*Math.PI*2;
   const r = 3+Math.random()*35;
-
-  makeTurnip(
-    Math.cos(a)*r,
-    Math.sin(a)*r
-  );
+  makeTurnip(Math.cos(a)*r, Math.sin(a)*r);
 }
 
-
-// =====================================
-// PLATFORMS
-// =====================================
-
+// ===== PLATFORMS =====
 const platforms = [];
 
 function platform(x,y,z,size) {
-
-  const p = new THREE.Mesh(
-    new THREE.BoxGeometry(size,1,size),
-    platformMat
-  );
-
+  const p = new THREE.Mesh(new THREE.BoxGeometry(size,1,size), platformMat);
   p.position.set(x,y,z);
-
   scene.add(p);
-
-  platforms.push({
-    x,y,z,size
-  });
+  platforms.push({x,y,z,size,mesh:p});
 }
 
 platform(5,2,-5,5);
 platform(12,4,-10,5);
 platform(20,6,-15,6);
 
+// ===== CLICK-TO-MOVE =====
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const clickSurfaces = [ground, ...platforms.map(p => p.mesh)];
 
-// =====================================
-// KEYBOARD CONTROLS
-// =====================================
+let moveTarget = null; // {x, y, z} where y is the surface height clicked
 
-const keys = {};
+const marker = new THREE.Mesh(
+  new THREE.RingGeometry(.35,.55,24),
+  new THREE.MeshBasicMaterial({color:0xffe34b, side:THREE.DoubleSide, transparent:true, opacity:.9})
+);
+marker.rotation.x = -Math.PI/2;
+marker.visible = false;
+scene.add(marker);
 
-window.addEventListener("keydown",e => {
+renderer.domElement.addEventListener("pointerdown", e => {
+  if(e.button !== 0) return;
 
-  keys[e.code] = true;
+  pointer.x = (e.clientX/window.innerWidth)*2 - 1;
+  pointer.y = -(e.clientY/window.innerHeight)*2 + 1;
 
-  if(e.code === "Space") {
-    e.preventDefault();
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(clickSurfaces);
+
+  if(hits.length > 0) {
+    const pt = hits[0].point;
+    moveTarget = {x:pt.x, y:pt.y, z:pt.z};
+    marker.position.set(pt.x, pt.y+.05, pt.z);
+    marker.visible = true;
   }
 });
 
-window.addEventListener("keyup",e => {
+// ===== KEYBOARD CONTROLS =====
+const keys = {};
 
-  keys[e.code] = false;
+window.addEventListener("keydown", e => {
+  keys[e.code] = true;
+  if(e.code === "Space") e.preventDefault();
 });
+window.addEventListener("keyup", e => { keys[e.code] = false; });
 
-
-// =====================================
-// CAMERA SETTINGS
-// =====================================
-
+// ===== CAMERA SETTINGS =====
 let cameraAngle = 0;
 let cameraHeight = 5;
-
 const CAMERA_SPEED = 0.035;
 const CAMERA_HEIGHT_SPEED = 0.08;
 
-
-// =====================================
-// MOVEMENT SETTINGS
-// =====================================
-
+// ===== MOVEMENT SETTINGS =====
 let velocity = new THREE.Vector3();
-
 let verticalVelocity = 0;
-
 let jumpCount = 0;
-
 let walkTime = 0;
-
 let score = 0;
 
 const WALK_SPEED = 0.065;
 const RUN_SPEED = 0.12;
-
 const ACCELERATION = 0.008;
 const FRICTION = 0.86;
 
 const clock = new THREE.Clock();
-
 gizmo.position.set(0,0,0);
 
-
-// =====================================
-// JUMPING
-// =====================================
-
-window.addEventListener("keydown",e => {
-
-  if(
-    e.code === "Space" &&
-    jumpCount < 2
-  ) {
-
-    verticalVelocity =
-      jumpCount === 0 ? .22 : .18;
-
+// ===== JUMPING =====
+function doJump() {
+  if(jumpCount < 2) {
+    verticalVelocity = jumpCount === 0 ? .22 : .18;
     jumpCount++;
   }
+}
+
+window.addEventListener("keydown", e => {
+  if(e.code === "Space") doJump();
 });
 
-
-// =====================================
-// GIZMO 64 BACKGROUND MUSIC
-// =====================================
-
+// ===== BACKGROUND MUSIC =====
 let audioContext;
 let musicPlaying = false;
 let musicTimer;
@@ -645,159 +310,74 @@ const musicButton = document.getElementById("musicButton");
 const volumeSlider = document.getElementById("musicVolume");
 
 function startMusic() {
-
   if (musicPlaying) return;
-
-  audioContext = new (
-    window.AudioContext ||
-    window.webkitAudioContext
-  )();
-
+  audioContext = new (window.AudioContext || window.webkitAudioContext)();
   masterVolume = audioContext.createGain();
-
-  masterVolume.gain.value =
-    Number(volumeSlider.value);
-
+  masterVolume.gain.value = Number(volumeSlider.value);
   masterVolume.connect(audioContext.destination);
-
   musicPlaying = true;
-
   audioContext.resume();
-
   musicButton.textContent = "STOP MUSIC";
-
   playMelody();
 }
 
 function playNote(frequency, startTime, duration, volume=0.15) {
-
   const oscillator = audioContext.createOscillator();
-
   const gain = audioContext.createGain();
-
   oscillator.type = "square";
-
   oscillator.frequency.value = frequency;
-
-  gain.gain.setValueAtTime(
-    0,
-    startTime
-  );
-
-  gain.gain.linearRampToValueAtTime(
-    volume,
-    startTime + 0.02
-  );
-
-  gain.gain.setValueAtTime(
-    volume,
-    startTime + duration - 0.04
-  );
-
-  gain.gain.linearRampToValueAtTime(
-    0,
-    startTime + duration
-  );
-
+  gain.gain.setValueAtTime(0, startTime);
+  gain.gain.linearRampToValueAtTime(volume, startTime + 0.02);
+  gain.gain.setValueAtTime(volume, startTime + duration - 0.04);
+  gain.gain.linearRampToValueAtTime(0, startTime + duration);
   oscillator.connect(gain);
-
   gain.connect(masterVolume);
-
   oscillator.start(startTime);
-
   oscillator.stop(startTime + duration);
 }
 
 function playMelody() {
-
   if (!musicPlaying) return;
 
   const melody = [
-    523, 659, 784, 659,
-    587, 698, 880, 698,
-    523, 659, 784, 1047,
-    880, 784, 659, 587,
-
-    523, 587, 659, 784,
-    880, 784, 659, 523,
-    587, 659, 784, 880,
-    784, 659, 587, 523
+    523, 659, 784, 659, 587, 698, 880, 698,
+    523, 659, 784, 1047, 880, 784, 659, 587,
+    523, 587, 659, 784, 880, 784, 659, 523,
+    587, 659, 784, 880, 784, 659, 587, 523
   ];
-
-  const bass = [
-    131, 165, 196, 165,
-    147, 175, 220, 175
-  ];
-
+  const bass = [131, 165, 196, 165, 147, 175, 220, 175];
   const beat = 0.22;
-
   const start = audioContext.currentTime + 0.05;
 
   for (let i = 0; i < melody.length; i++) {
-
-    playNote(
-      melody[i],
-      start + i * beat,
-      beat * 0.85,
-      0.10
-    );
-
+    playNote(melody[i], start + i*beat, beat*0.85, 0.10);
     if (i % 4 === 0) {
-
-      playNote(
-        bass[(i / 4) % bass.length],
-        start + i * beat,
-        beat * 3.5,
-        0.12
-      );
+      playNote(bass[(i/4) % bass.length], start + i*beat, beat*3.5, 0.12);
     }
   }
 
-  musicTimer = setTimeout(
-    playMelody,
-    melody.length * beat * 1000
-  );
+  musicTimer = setTimeout(playMelody, melody.length * beat * 1000);
 }
 
 function stopMusic() {
-
   musicPlaying = false;
-
   clearTimeout(musicTimer);
-
   if (audioContext) {
     audioContext.close();
     audioContext = null;
   }
-
   musicButton.textContent = "PLAY MUSIC";
 }
 
 musicButton.addEventListener("click", () => {
-
-  if (musicPlaying) {
-    stopMusic();
-  } else {
-    startMusic();
-  }
-
+  if (musicPlaying) stopMusic(); else startMusic();
 });
 
 volumeSlider.addEventListener("input", () => {
-
-  if (masterVolume) {
-
-    masterVolume.gain.value =
-      Number(volumeSlider.value);
-
-  }
-
+  if (masterVolume) masterVolume.gain.value = Number(volumeSlider.value);
 });
 
-// =====================================
-// MAIN GAME LOOP
-// =====================================
-
+// ===== MAIN GAME LOOP =====
 function animate() {
 
   requestAnimationFrame(animate);
@@ -805,263 +385,166 @@ function animate() {
   const dt = Math.min(clock.getDelta(),.04);
   const frame = dt*60;
 
+  // Camera arrow controls
+  if(keys.ArrowLeft) cameraAngle += CAMERA_SPEED*frame;
+  if(keys.ArrowRight) cameraAngle -= CAMERA_SPEED*frame;
+  if(keys.ArrowUp) cameraHeight += CAMERA_HEIGHT_SPEED*frame;
+  if(keys.ArrowDown) cameraHeight -= CAMERA_HEIGHT_SPEED*frame;
+  cameraHeight = THREE.MathUtils.clamp(cameraHeight,2,10);
 
-  // CAMERA ARROW CONTROLS
+  // Camera directions
+  const forward = new THREE.Vector3(-Math.sin(cameraAngle),0,-Math.cos(cameraAngle));
+  const right = new THREE.Vector3(Math.cos(cameraAngle),0,-Math.sin(cameraAngle));
 
-  if(keys.ArrowLeft) {
-    cameraAngle += CAMERA_SPEED*frame;
-  }
-
-  if(keys.ArrowRight) {
-    cameraAngle -= CAMERA_SPEED*frame;
-  }
-
-  if(keys.ArrowUp) {
-    cameraHeight += CAMERA_HEIGHT_SPEED*frame;
-  }
-
-  if(keys.ArrowDown) {
-    cameraHeight -= CAMERA_HEIGHT_SPEED*frame;
-  }
-
-  cameraHeight = THREE.MathUtils.clamp(
-    cameraHeight,
-    2,
-    10
-  );
-
-
-  // CAMERA DIRECTIONS
-
-  const forward = new THREE.Vector3(
-    -Math.sin(cameraAngle),
-    0,
-    -Math.cos(cameraAngle)
-  );
-
-  const right = new THREE.Vector3(
-    Math.cos(cameraAngle),
-    0,
-    -Math.sin(cameraAngle)
-  );
-
-
-  // CHARACTER INPUT
-
+  // Keyboard input
   const direction = new THREE.Vector3();
-
   if(keys.KeyW) direction.add(forward);
   if(keys.KeyS) direction.sub(forward);
   if(keys.KeyD) direction.add(right);
   if(keys.KeyA) direction.sub(right);
 
-  const moving = direction.length()>0;
+  // Keyboard movement cancels click-to-move
+  if(direction.length() > 0 && moveTarget) {
+    moveTarget = null;
+    marker.visible = false;
+  }
 
+  // Click-to-move steering
+  if(moveTarget) {
+    const dx = moveTarget.x - gizmo.position.x;
+    const dz = moveTarget.z - gizmo.position.z;
+    const dist = Math.sqrt(dx*dx + dz*dz);
 
-  // ACCELERATION
+    if(dist < 0.35) {
+      moveTarget = null;
+      marker.visible = false;
+    } else {
+      direction.set(dx,0,dz);
+
+      // Auto-jump up to a higher platform when close to it
+      const needsJump = moveTarget.y + 0.5 > gizmo.position.y + 1;
+      if(needsJump && dist < 3.5 && verticalVelocity <= 0.02 && jumpCount < 2) {
+        doJump();
+      }
+    }
+  }
+
+  const moving = direction.length() > 0;
 
   if(moving) {
-
     direction.normalize();
 
     velocity.x += direction.x*ACCELERATION*frame;
     velocity.z += direction.z*ACCELERATION*frame;
 
-    const targetRotation = Math.atan2(
-      -direction.x,
-      -direction.z
-    );
-
+    const targetRotation = Math.atan2(-direction.x,-direction.z);
     let diff = targetRotation-gizmo.rotation.y;
-
-    diff = Math.atan2(
-      Math.sin(diff),
-      Math.cos(diff)
-    );
-
+    diff = Math.atan2(Math.sin(diff),Math.cos(diff));
     gizmo.rotation.y += diff*.15;
   }
 
+  // Speed limit
+  const running = keys.ShiftLeft || keys.ShiftRight;
+  const maxSpeed = running ? RUN_SPEED : WALK_SPEED;
+  const horizontalSpeed = Math.sqrt(velocity.x*velocity.x + velocity.z*velocity.z);
 
-  // SPEED LIMIT
-
-  const running =
-    keys.ShiftLeft || keys.ShiftRight;
-
-  const maxSpeed = running
-    ? RUN_SPEED
-    : WALK_SPEED;
-
-  const horizontalSpeed = Math.sqrt(
-    velocity.x*velocity.x +
-    velocity.z*velocity.z
-  );
-
-  if(horizontalSpeed>maxSpeed) {
-
+  if(horizontalSpeed > maxSpeed) {
     velocity.x *= maxSpeed/horizontalSpeed;
     velocity.z *= maxSpeed/horizontalSpeed;
   }
 
-
-  // FRICTION
-
+  // Friction
   if(!moving) {
-
     velocity.x *= Math.pow(FRICTION,frame);
     velocity.z *= Math.pow(FRICTION,frame);
   }
 
-
-  // MOVE GIZMO
-
+  // Move Gizmo
   gizmo.position.x += velocity.x*frame;
   gizmo.position.z += velocity.z*frame;
 
-
-  // WALKING ANIMATION
-
+  // Walking animation
   if(moving && gizmo.position.y===0) {
-
     walkTime += dt*10;
-
-    leftFoot.position.z =
-      -.1+Math.sin(walkTime)*.15;
-
-    rightFoot.position.z =
-      -.1-Math.sin(walkTime)*.15;
-
-    leftWing.rotation.z =
-      Math.sin(walkTime)*.2;
-
-    rightWing.rotation.z =
-      -Math.sin(walkTime)*.2;
+    leftFoot.position.z = -.1+Math.sin(walkTime)*.15;
+    rightFoot.position.z = -.1-Math.sin(walkTime)*.15;
+    leftWing.rotation.z = Math.sin(walkTime)*.2;
+    rightWing.rotation.z = -Math.sin(walkTime)*.2;
   }
 
-
-  // GRAVITY
-
+  // Gravity
   verticalVelocity -= .012*frame;
-
   gizmo.position.y += verticalVelocity*frame;
 
-  if(gizmo.position.y<=0) {
-
+  if(gizmo.position.y <= 0) {
     gizmo.position.y = 0;
-
     verticalVelocity = 0;
-
     jumpCount = 0;
   }
 
-
-  // PLATFORM COLLISION
-
+  // Platform collision
   for(const p of platforms) {
-
     const dx = Math.abs(gizmo.position.x-p.x);
     const dz = Math.abs(gizmo.position.z-p.z);
 
     if(
-      dx<p.size/2+.4 &&
-      dz<p.size/2+.4 &&
-      gizmo.position.y>=p.y+.5 &&
-      gizmo.position.y<=p.y+1.1 &&
-      verticalVelocity<0
+      dx < p.size/2+.4 &&
+      dz < p.size/2+.4 &&
+      gizmo.position.y >= p.y+.5 &&
+      gizmo.position.y <= p.y+1.1 &&
+      verticalVelocity < 0
     ) {
-
       gizmo.position.y = p.y+1.05;
-
       verticalVelocity = 0;
-
       jumpCount = 0;
     }
   }
 
+  // Click marker pulse
+  if(marker.visible) {
+    const s = 1 + Math.sin(performance.now()*.008)*.15;
+    marker.scale.set(s,s,s);
+  }
 
-  // TURNIP COLLECTION
-
+  // Turnip collection
   for(let i=turnips.length-1;i>=0;i--) {
-
     const t = turnips[i];
-
     t.rotation.y += dt*2;
+    t.position.y = .5+Math.sin(performance.now()*.003+i)*.12;
 
-    t.position.y =
-      .5+Math.sin(performance.now()*.003+i)*.12;
-
-    if(gizmo.position.distanceTo(t.position)<1.3) {
-
+    if(gizmo.position.distanceTo(t.position) < 1.3) {
       scene.remove(t);
-
       turnips.splice(i,1);
-
       score++;
+      document.getElementById("score").textContent = score;
 
-      document.getElementById("score").textContent =
-        score;
-
-      const message =
-        document.getElementById("message");
-
-      message.textContent =
-        score===35
-        ? "ALL TURNIPS COLLECTED! 🏆"
-        : "YUMMY! +1 TURNIP";
-
-      setTimeout(() => {
-        message.textContent = "";
-      },1200);
+      const message = document.getElementById("message");
+      message.textContent = score===35 ? "ALL TURNIPS COLLECTED! 🏆" : "YUMMY! +1 TURNIP";
+      setTimeout(() => { message.textContent = ""; },1200);
     }
   }
 
-
-  // CAMERA FOLLOW
-
+  // Camera follow
   const cameraTarget = new THREE.Vector3(
     gizmo.position.x+Math.sin(cameraAngle)*9,
     gizmo.position.y+cameraHeight,
     gizmo.position.z+Math.cos(cameraAngle)*9
   );
-
-  camera.position.lerp(
-    cameraTarget,
-    .12
-  );
-
-  camera.lookAt(
-    gizmo.position.x,
-    gizmo.position.y+1,
-    gizmo.position.z
-  );
-
-
-  // RENDER
+  camera.position.lerp(cameraTarget,.12);
+  camera.lookAt(gizmo.position.x, gizmo.position.y+1, gizmo.position.z);
 
   renderer.render(scene,camera);
 }
 
 animate();
 
-
-// =====================================
-// WINDOW RESIZE
-// =====================================
-
-window.addEventListener("resize",() => {
-
-  camera.aspect =
-    window.innerWidth/window.innerHeight;
-
+// ===== WINDOW RESIZE =====
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
   camera.updateProjectionMatrix();
-
-  renderer.setSize(
-    window.innerWidth,
-    window.innerHeight
-  );
+  renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
 </script>
-
 </body>
 </html>
