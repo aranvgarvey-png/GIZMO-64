@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GIZMO 64</title>
-<meta name="claude:search" content="A small 3D platformer in the style of Nintendo 64 games. You play Gizmo, a duck in a purple beanie, collecting 35 turnips on a grassy island. Move with WASD or by clicking anywhere on the ground, jump and double jump onto platforms, and toggle chiptune background music.">
+<meta name="claude:search" content="A small 3D platformer in the style of Nintendo 64 games. You play Gizmo, a duck in a purple beanie, or switch in the settings menu to Packy, a blue pig, while collecting 35 turnips on a grassy island. Move with WASD or by clicking anywhere on the ground, jump and double jump onto platforms, and toggle chiptune background music.">
 <style>
 * { box-sizing: border-box; }
 body { margin:0; overflow:hidden; font-family:Arial,sans-serif; background:#87ceeb; }
@@ -15,11 +15,52 @@ body { margin:0; overflow:hidden; font-family:Arial,sans-serif; background:#87ce
 #musicControl { position:absolute; top:20px; right:20px; z-index:10; color:#fff; font-weight:bold; text-shadow:2px 2px #333; background:rgba(0,0,0,.35); padding:12px; border-radius:12px; }
 #musicButton { padding:8px 12px; border:0; border-radius:8px; cursor:pointer; font-weight:bold; }
 canvas { cursor:pointer; }
+
+/* ===== SETTINGS ===== */
+#settingsButton {
+  position:absolute; bottom:20px; right:20px; z-index:10;
+  padding:10px 16px; border:0; border-radius:12px; cursor:pointer;
+  font-size:16px; font-weight:bold; color:#fff;
+  background:rgba(0,0,0,.35); text-shadow:2px 2px #333;
+}
+#settingsButton:hover { background:rgba(0,0,0,.5); }
+#settingsOverlay {
+  position:fixed; inset:0; z-index:20; display:none;
+  align-items:center; justify-content:center;
+  background:rgba(20,30,60,.55);
+}
+#settingsOverlay.open { display:flex; }
+#settingsPanel {
+  width:min(440px, calc(100vw - 32px)); max-height:calc(100vh - 32px); overflow:auto;
+  background:#fff6d6; border:5px solid #78421e; border-radius:18px;
+  box-shadow:0 8px 0 #4d2a12; padding:20px 22px 22px; color:#4d2a12;
+}
+#settingsHeader { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+#settingsHeader h2 { margin:0; font-size:28px; color:#78421e; }
+#settingsClose {
+  width:36px; height:36px; border:0; border-radius:50%; cursor:pointer;
+  font-size:18px; font-weight:bold; color:#fff; background:#78421e;
+}
+#settingsPanel h3 { margin:0 0 10px; font-size:16px; }
+#characterChoices { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.charCard {
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  padding:14px 8px; border:4px solid #d9b977; border-radius:14px;
+  background:#fffdf2; cursor:pointer; font:inherit; color:inherit;
+}
+.charCard:hover { border-color:#b98a3c; }
+.charCard:focus-visible { outline:3px solid #8e44ff; outline-offset:2px; }
+.charCard.selected { border-color:#2f9e44; background:#e6f9d9; }
+.charIcon { font-size:54px; line-height:1; }
+.charIcon.bluePig { filter:hue-rotate(205deg) saturate(1.4); }
+.charName { font-size:18px; font-weight:bold; }
+.charNote { font-size:13px; opacity:.8; }
+.charTag { min-height:18px; font-size:13px; font-weight:bold; color:#2f9e44; }
 </style>
 </head>
 <body>
 
-<div id="title">GIZMO 64 🦆</div>
+<div id="title">GIZMO 64 <span id="titleEmoji">🦆</span></div>
 <div id="ui">🥬 TURNIPS: <span id="score">0</span>/35</div>
 <div id="help">
 CLICK - Walk to that spot<br>
@@ -35,6 +76,32 @@ SHIFT - Run<br>
   <button id="musicButton">PLAY MUSIC</button>
   <br><br>
   🔊 <input id="musicVolume" type="range" min="0" max="1" step="0.05" value="0.3">
+</div>
+
+<button id="settingsButton" aria-haspopup="dialog">⚙️ SETTINGS</button>
+
+<div id="settingsOverlay">
+  <div id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div id="settingsHeader">
+      <h2 id="settingsTitle">Settings</h2>
+      <button id="settingsClose" aria-label="Close settings">✕</button>
+    </div>
+    <h3>Character</h3>
+    <div id="characterChoices">
+      <button class="charCard" data-char="gizmo">
+        <span class="charIcon">🦆</span>
+        <span class="charName">Gizmo</span>
+        <span class="charNote">Duck in a purple beanie<br>⚡ Fast</span>
+        <span class="charTag"></span>
+      </button>
+      <button class="charCard" data-char="packy">
+        <span class="charIcon bluePig">🐷</span>
+        <span class="charName">Packy</span>
+        <span class="charNote">Blue pig<br>🐾 Steady</span>
+        <span class="charTag"></span>
+      </button>
+    </div>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -105,7 +172,7 @@ for(let i=0;i<15;i++) {
   scene.add(cloud);
 }
 
-// ===== GIZMO THE DUCK =====
+// ===== PLAYER (root group: position + rotation; character models live inside) =====
 const gizmo = new THREE.Group();
 scene.add(gizmo);
 
@@ -118,8 +185,12 @@ function sphere(parent,x,y,z,sx,sy,sz,mat) {
   return mesh;
 }
 
-sphere(gizmo,0,1,0,.65,.65,.8,yellow);       // body
-sphere(gizmo,0,2,-.3,.55,.55,.55,yellow);    // head
+// ===== CHARACTER 1: GIZMO THE DUCK =====
+const duckModel = new THREE.Group();
+gizmo.add(duckModel);
+
+sphere(duckModel,0,1,0,.65,.65,.8,yellow);       // body
+sphere(duckModel,0,2,-.3,.55,.55,.55,yellow);    // head
 
 // Purple beanie
 const purpleMat = new THREE.MeshLambertMaterial({color:0x8e44ff});
@@ -128,15 +199,15 @@ const yellowHatMat = new THREE.MeshLambertMaterial({color:0xe6b800});
 const hat = new THREE.Mesh(new THREE.SphereGeometry(.48,16,12), purpleMat);
 hat.scale.set(1,0.65,1);
 hat.position.set(0,2.48,-0.3);
-gizmo.add(hat);
+duckModel.add(hat);
 
 const rim = new THREE.Mesh(new THREE.CylinderGeometry(.47,.47,.16,16), yellowHatMat);
 rim.position.set(0,2.27,-0.3);
-gizmo.add(rim);
+duckModel.add(rim);
 
 const bobble = new THREE.Mesh(new THREE.SphereGeometry(.12,12,10), yellowHatMat);
 bobble.position.set(0,2.84,-0.3);
-gizmo.add(bobble);
+duckModel.add(bobble);
 
 const gCanvas = document.createElement("canvas");
 gCanvas.width = 128;
@@ -157,25 +228,166 @@ const gMaterial = new THREE.MeshBasicMaterial({
 const gLetter = new THREE.Mesh(new THREE.PlaneGeometry(.38,.38), gMaterial);
 gLetter.rotation.y = Math.PI;
 gLetter.position.set(0,2.49,-0.80);
-gizmo.add(gLetter);
+duckModel.add(gLetter);
 
 // Eyes
-sphere(gizmo,-.2,2.1,-.78,.11,.14,.08,white);
-sphere(gizmo,.2,2.1,-.78,.11,.14,.08,white);
-sphere(gizmo,-.2,2.1,-.85,.055,.07,.04,black);
-sphere(gizmo,.2,2.1,-.85,.055,.07,.04,black);
+sphere(duckModel,-.2,2.1,-.78,.11,.14,.08,white);
+sphere(duckModel,.2,2.1,-.78,.11,.14,.08,white);
+sphere(duckModel,-.2,2.1,-.85,.055,.07,.04,black);
+sphere(duckModel,.2,2.1,-.85,.055,.07,.04,black);
 
 // Beak
 const beak = new THREE.Mesh(new THREE.ConeGeometry(.22,.45,5), orange);
 beak.rotation.x = Math.PI/2;
 beak.position.set(0,1.95,-.95);
-gizmo.add(beak);
+duckModel.add(beak);
 
 // Wings & feet
-const leftWing = sphere(gizmo,-.65,1.15,0,.2,.4,.4,yellow);
-const rightWing = sphere(gizmo,.65,1.15,0,.2,.4,.4,yellow);
-const leftFoot = sphere(gizmo,-.3,.35,-.1,.18,.12,.3,orange);
-const rightFoot = sphere(gizmo,.3,.35,-.1,.18,.12,.3,orange);
+const duckParts = {
+  leftWing:  sphere(duckModel,-.65,1.15,0,.2,.4,.4,yellow),
+  rightWing: sphere(duckModel,.65,1.15,0,.2,.4,.4,yellow),
+  leftFoot:  sphere(duckModel,-.3,.35,-.1,.18,.12,.3,orange),
+  rightFoot: sphere(duckModel,.3,.35,-.1,.18,.12,.3,orange)
+};
+
+// ===== CHARACTER 2: PACKY THE BLUE PIG =====
+const pigModel = new THREE.Group();
+gizmo.add(pigModel);
+
+const pigBlue = new THREE.MeshLambertMaterial({color:0x3d9bff});
+const pigDark = new THREE.MeshLambertMaterial({color:0x2a6fd1});
+const pigHoof = new THREE.MeshLambertMaterial({color:0x1f4f99});
+const pigPink = new THREE.MeshLambertMaterial({color:0xff9ec4});
+const pigNostril = new THREE.MeshLambertMaterial({color:0xc2517f});
+
+sphere(pigModel,0,1,0,.75,.7,.9,pigBlue);         // body
+sphere(pigModel,0,1.95,-.4,.62,.58,.58,pigBlue);  // head
+
+// Snout
+const snout = new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.26,16), pigPink);
+snout.rotation.x = Math.PI/2;
+snout.position.set(0,1.82,-.98);
+snout.castShadow = true;
+pigModel.add(snout);
+sphere(pigModel,-.09,1.82,-1.11,.04,.06,.03,pigNostril);
+sphere(pigModel, .09,1.82,-1.11,.04,.06,.03,pigNostril);
+
+// Eyes & rosy cheeks
+sphere(pigModel,-.24,2.1,-.91,.11,.14,.08,white);
+sphere(pigModel, .24,2.1,-.91,.11,.14,.08,white);
+sphere(pigModel,-.24,2.1,-.98,.055,.07,.04,black);
+sphere(pigModel, .24,2.1,-.98,.055,.07,.04,black);
+sphere(pigModel,-.42,1.9,-.82,.1,.08,.04,pigPink);
+sphere(pigModel, .42,1.9,-.82,.1,.08,.04,pigPink);
+
+// Floppy ears
+function pigEar(side) {
+  const ear = new THREE.Mesh(new THREE.ConeGeometry(.2,.42,8), pigDark);
+  ear.position.set(side*.38,2.5,-.45);
+  ear.rotation.z = -side*.55;
+  ear.rotation.x = -.6;
+  ear.castShadow = true;
+  pigModel.add(ear);
+}
+pigEar(-1);
+pigEar(1);
+
+// Curly tail
+const tail = new THREE.Mesh(new THREE.TorusGeometry(.12,.04,8,16,Math.PI*1.6), pigDark);
+tail.position.set(0,1.15,.88);
+pigModel.add(tail);
+
+// Four legs (each leg is a group: upper leg + hoof, so it can swing as one piece)
+function pigLeg(x,z) {
+  const leg = new THREE.Group();
+  const upper = new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,.6,10), pigDark);
+  upper.position.y = .4;
+  upper.castShadow = true;
+  leg.add(upper);
+  sphere(leg,0,.12,0,.17,.12,.2,pigHoof);
+  leg.position.set(x,0,z);
+  leg.userData.baseZ = z;
+  pigModel.add(leg);
+  return leg;
+}
+const pigParts = {
+  legs: [
+    pigLeg(-.38,-.45), // front left
+    pigLeg( .38,-.45), // front right
+    pigLeg(-.38, .45), // back left
+    pigLeg( .38, .45)  // back right
+  ]
+};
+
+// ===== CHARACTER SWITCHING =====
+const CHARACTERS = {
+  gizmo: { model: duckModel, parts: duckParts, emoji: "🦆", welcome: "HI, I'M GIZMO!",
+           walk: 0.12, run: 0.19, accel: 0.013 },   // the fast one
+  packy: { model: pigModel,  parts: pigParts,  emoji: "🐷", welcome: "OINK! I'M PACKY!",
+           walk: 0.065, run: 0.12, accel: 0.008 }   // steady
+};
+let currentCharacter = "gizmo";
+let anim = duckParts; // parts used by the walking animation
+
+function setCharacter(id, announce) {
+  if(!CHARACTERS[id]) id = "gizmo";
+  currentCharacter = id;
+  for(const key in CHARACTERS) CHARACTERS[key].model.visible = (key === id);
+  anim = CHARACTERS[id].parts;
+  WALK_SPEED = CHARACTERS[id].walk;
+  RUN_SPEED = CHARACTERS[id].run;
+  ACCELERATION = CHARACTERS[id].accel;
+  document.getElementById("titleEmoji").textContent = CHARACTERS[id].emoji;
+
+  document.querySelectorAll(".charCard").forEach(card => {
+    const selected = card.dataset.char === id;
+    card.classList.toggle("selected", selected);
+    card.setAttribute("aria-pressed", selected);
+    card.querySelector(".charTag").textContent = selected ? "✓ Playing as" : "";
+  });
+
+  try { localStorage.setItem("gizmo64-character", id); } catch(e) {}
+
+  if(announce) {
+    const message = document.getElementById("message");
+    message.textContent = CHARACTERS[id].welcome;
+    setTimeout(() => { message.textContent = ""; },1200);
+  }
+}
+
+// ===== SETTINGS MENU =====
+let settingsOpen = false;
+const settingsOverlay = document.getElementById("settingsOverlay");
+const settingsButton = document.getElementById("settingsButton");
+
+function openSettings() {
+  settingsOpen = true;
+  settingsOverlay.classList.add("open");
+  for(const k in keys) keys[k] = false; // stop any held movement
+  document.querySelector(".charCard.selected").focus();
+}
+
+function closeSettings() {
+  settingsOpen = false;
+  settingsOverlay.classList.remove("open");
+  settingsButton.blur();
+  if(document.activeElement) document.activeElement.blur();
+}
+
+settingsButton.addEventListener("click", openSettings);
+document.getElementById("settingsClose").addEventListener("click", closeSettings);
+settingsOverlay.addEventListener("pointerdown", e => {
+  if(e.target === settingsOverlay) closeSettings();
+});
+document.querySelectorAll(".charCard").forEach(card => {
+  card.addEventListener("click", () => {
+    const id = card.dataset.char;
+    if(id !== currentCharacter) setCharacter(id, true);
+  });
+});
+window.addEventListener("keydown", e => {
+  if(e.code === "Escape" && settingsOpen) closeSettings();
+});
 
 // ===== TURNIPS =====
 const turnips = [];
@@ -243,6 +455,7 @@ scene.add(marker);
 
 renderer.domElement.addEventListener("pointerdown", e => {
   if(e.button !== 0) return;
+  if(settingsOpen) return;
 
   pointer.x = (e.clientX/window.innerWidth)*2 - 1;
   pointer.y = -(e.clientY/window.innerHeight)*2 + 1;
@@ -262,6 +475,7 @@ renderer.domElement.addEventListener("pointerdown", e => {
 const keys = {};
 
 window.addEventListener("keydown", e => {
+  if(settingsOpen) return;
   keys[e.code] = true;
   if(e.code === "Space") e.preventDefault();
 });
@@ -280,9 +494,9 @@ let jumpCount = 0;
 let walkTime = 0;
 let score = 0;
 
-const WALK_SPEED = 0.065;
-const RUN_SPEED = 0.12;
-const ACCELERATION = 0.008;
+let WALK_SPEED = 0.12;      // set per character in setCharacter()
+let RUN_SPEED = 0.19;
+let ACCELERATION = 0.013;
 const FRICTION = 0.86;
 
 const clock = new THREE.Clock();
@@ -297,6 +511,7 @@ function doJump() {
 }
 
 window.addEventListener("keydown", e => {
+  if(settingsOpen) return;
   if(e.code === "Space") doJump();
 });
 
@@ -376,6 +591,11 @@ musicButton.addEventListener("click", () => {
 volumeSlider.addEventListener("input", () => {
   if (masterVolume) masterVolume.gain.value = Number(volumeSlider.value);
 });
+
+// ===== RESTORE SAVED CHARACTER =====
+let savedCharacter = "gizmo";
+try { savedCharacter = localStorage.getItem("gizmo64-character") || "gizmo"; } catch(e) {}
+setCharacter(savedCharacter, false);
 
 // ===== MAIN GAME LOOP =====
 function animate() {
@@ -459,17 +679,27 @@ function animate() {
     velocity.z *= Math.pow(FRICTION,frame);
   }
 
-  // Move Gizmo
+  // Move player
   gizmo.position.x += velocity.x*frame;
   gizmo.position.z += velocity.z*frame;
 
-  // Walking animation
+  // Walking animation (works for whichever character is active)
   if(moving && gizmo.position.y===0) {
     walkTime += dt*10;
-    leftFoot.position.z = -.1+Math.sin(walkTime)*.15;
-    rightFoot.position.z = -.1-Math.sin(walkTime)*.15;
-    leftWing.rotation.z = Math.sin(walkTime)*.2;
-    rightWing.rotation.z = -Math.sin(walkTime)*.2;
+    if(anim.legs) {
+      // Four-legged trot: diagonal pairs swing together
+      const swing = Math.sin(walkTime)*.15;
+      const [frontLeft, frontRight, backLeft, backRight] = anim.legs;
+      frontLeft.position.z  = frontLeft.userData.baseZ + swing;
+      backRight.position.z  = backRight.userData.baseZ + swing;
+      frontRight.position.z = frontRight.userData.baseZ - swing;
+      backLeft.position.z   = backLeft.userData.baseZ - swing;
+    } else {
+      anim.leftFoot.position.z = -.1+Math.sin(walkTime)*.15;
+      anim.rightFoot.position.z = -.1-Math.sin(walkTime)*.15;
+      anim.leftWing.rotation.z = Math.sin(walkTime)*.2;
+      anim.rightWing.rotation.z = -Math.sin(walkTime)*.2;
+    }
   }
 
   // Gravity
