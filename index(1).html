@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GIZMO 64</title>
+<meta name="claude:search" content="A small 3D platformer in the style of Nintendo 64 games. You play Gizmo, a duck in a purple beanie, or switch in the settings menu to Packy, a blue pig who can long jump and dive, while collecting 35 turnips on a grassy island. Move with WASD or by clicking anywhere on the ground, jump and double jump onto platforms, and toggle chiptune background music.">
+<style>
+* { box-sizing: border-box; }
+body { margin:0; overflow:hidden; font-family:Arial,sans-serif; background:#87ceeb; }
+#ui { position:absolute; top:20px; left:20px; color:#fff; font-size:25px; font-weight:bold; text-shadow:3px 3px #333; z-index:2; pointer-events:none; }
+#title { position:absolute; top:15px; width:100%; text-align:center; font-size:40px; font-weight:1000; color:#ffe34b; text-shadow:4px 4px #78421e; pointer-events:none; }
+#help { position:absolute; bottom:20px; left:20px; color:#fff; text-shadow:2px 2px #333; font-size:14px; line-height:1.6; pointer-events:none; }
+#message { position:absolute; top:45%; width:100%; text-align:center; color:#fff; font-size:32px; font-weight:bold; text-shadow:3px 3px #333; pointer-events:none; }
+#musicControl { position:absolute; top:20px; right:20px; z-index:10; color:#fff; font-weight:bold; text-shadow:2px 2px #333; background:rgba(0,0,0,.35); padding:12px; border-radius:12px; }
+#musicButton { padding:8px 12px; border:0; border-radius:8px; cursor:pointer; font-weight:bold; }
+canvas { cursor:pointer; }
+
+/* ===== SETTINGS ===== */
+#settingsButton {
+  position:absolute; bottom:20px; right:20px; z-index:10;
+  padding:10px 16px; border:0; border-radius:12px; cursor:pointer;
+  font-size:16px; font-weight:bold; color:#fff;
+  background:rgba(0,0,0,.35); text-shadow:2px 2px #333;
+}
+#settingsButton:hover { background:rgba(0,0,0,.5); }
+#settingsOverlay {
+  position:fixed; inset:0; z-index:20; display:none;
+  align-items:center; justify-content:center;
+  background:rgba(20,30,60,.55);
+}
+#settingsOverlay.open { display:flex; }
+#settingsPanel {
+  width:min(440px, calc(100vw - 32px)); max-height:calc(100vh - 32px); overflow:auto;
+  background:#fff6d6; border:5px solid #78421e; border-radius:18px;
+  box-shadow:0 8px 0 #4d2a12; padding:20px 22px 22px; color:#4d2a12;
+}
+#settingsHeader { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+#settingsHeader h2 { margin:0; font-size:28px; color:#78421e; }
+#settingsClose {
+  width:36px; height:36px; border:0; border-radius:50%; cursor:pointer;
+  font-size:16px; font-weight:bold; color:#fff; background:#78421e;
+}
+#settingsPanel h3 { margin:0 0 10px; font-size:16px; }
+#characterChoices { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.charCard {
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  padding:14px 8px; border:4px solid #d9b977; border-radius:14px;
+  background:#fffdf2; cursor:pointer; font:inherit; color:inherit;
+}
+.charCard:hover { border-color:#b98a3c; }
+.charCard:focus-visible { outline:3px solid #8e44ff; outline-offset:2px; }
+.charCard.selected { border-color:#2f9e44; background:#e6f9d9; }
+.charIcon { width:54px; height:54px; border-radius:50%; border:4px solid #4d2a12; }
+.charIcon.duck { background:#ffdd33; }
+.charIcon.bluePig { background:#3d9bff; }
+.charName { font-size:18px; font-weight:bold; }
+.charNote { font-size:13px; opacity:.8; text-align:center; }
+.charTag { min-height:18px; font-size:13px; font-weight:bold; color:#2f9e44; }
+
+/* ===== HAT SHOP ===== */
+#shopOverlay { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(20,30,60,.55); }
+#shopOverlay.open { display:flex; }
+#shopPanel { width:min(580px, calc(100vw - 32px)); max-height:calc(100vh - 32px); overflow:auto; background:#fff6d6; border:5px solid #78421e; border-radius:18px; box-shadow:0 8px 0 #4d2a12; padding:20px 22px 22px; color:#4d2a12; }
+#shopHeader { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+#shopHeader h2 { margin:0; font-size:28px; color:#78421e; }
+#shopClose { width:36px; height:36px; border:0; border-radius:50%; cursor:pointer; font-size:16px; font-weight:bold; color:#fff; background:#78421e; }
+#shopWallet { font-weight:bold; font-size:18px; margin-bottom:10px; }
+#shopWho { display:flex; gap:8px; align-items:center; margin-bottom:14px; font-weight:bold; }
+.whoBtn { padding:6px 14px; border:3px solid #d9b977; border-radius:10px; background:#fffdf2; font:inherit; font-weight:bold; color:inherit; cursor:pointer; }
+.whoBtn.active { border-color:#2f9e44; background:#e6f9d9; }
+#hatList { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:12px; }
+.hatCard { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 8px; border:4px solid #d9b977; border-radius:14px; background:#fffdf2; }
+.hatCard.worn { border-color:#2f9e44; background:#e6f9d9; }
+.hatSwatch { width:44px; height:44px; border-radius:50%; border:4px solid #4d2a12; }
+.hatName { font-weight:bold; font-size:16px; }
+.hatPrice { font-size:13px; opacity:.85; }
+.hatBtn { padding:7px 14px; border:0; border-radius:10px; cursor:pointer; font:inherit; font-weight:bold; color:#fff; background:#2f9e44; }
+.hatBtn:disabled { background:#a89a7a; cursor:not-allowed; }
+.hatBtn.unequip { background:#78421e; }
+#shopPrompt { position:absolute; bottom:90px; width:100%; text-align:center; color:#fff; font-size:22px; font-weight:bold; text-shadow:3px 3px #333; pointer-events:none; display:none; z-index:5; }
+</style>
+</head>
+<body>
+
+<div id="title">GIZMO 64</div>
+<div id="ui">TURNIPS: <span id="score">0</span>/35<br>WALLET: <span id="wallet">0</span></div>
+<div id="help">
+CLICK - Walk to that spot<br>
+WASD - Move<br>
+SPACE - Jump / Double Jump<br>
+SHIFT - Run<br>
+C + SPACE - Long Jump (Packy)<br>
+E in the air - Dive (Packy)<br>
+B near the shop - Hat Shop<br>
+LEFT / RIGHT ARROWS - Rotate Camera<br>
+UP / DOWN ARROWS - Camera Height
+</div>
+<div id="message">COLLECT THE TURNIPS!</div>
+
+<div id="musicControl">
+  <button id="musicButton">PLAY MUSIC</button>
+  <br><br>
+  VOLUME <input id="musicVolume" type="range" min="0" max="1" step="0.05" value="0.3">
+</div>
+
+<button id="settingsButton" aria-haspopup="dialog">SETTINGS</button>
+
+<div id="settingsOverlay">
+  <div id="settingsPanel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div id="settingsHeader">
+      <h2 id="settingsTitle">Settings</h2>
+      <button id="settingsClose" aria-label="Close settings">X</button>
+    </div>
+    <h3>Character</h3>
+    <div id="characterChoices">
+      <button class="charCard" data-char="gizmo">
+        <span class="charIcon duck"></span>
+        <span class="charName">Gizmo</span>
+        <span class="charNote">Duck in a purple beanie<br>Fast</span>
+        <span class="charTag"></span>
+      </button>
+      <button class="charCard" data-char="packy">
+        <span class="charIcon bluePig"></span>
+        <span class="charName">Packy</span>
+        <span class="charNote">Blue pig<br>Steady, with long jump and dive</span>
+        <span class="charTag"></span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div id="shopOverlay">
+  <div id="shopPanel" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <div id="shopHeader">
+      <h2 id="shopTitle">Rufus’s Hat Shop</h2>
+      <button id="shopClose" aria-label="Close shop">X</button>
+    </div>
+    <div id="shopWallet"></div>
+    <div id="shopWho">
+      Dress:
+      <button class="whoBtn" data-who="gizmo">Gizmo</button>
+      <button class="whoBtn" data-who="packy">Packy</button>
+    </div>
+    <div id="hatList"></div>
+  </div>
+</div>
+<div id="shopPrompt">Press B to visit Rufus’s Hat Shop</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+
+// ===== GAME SETUP =====
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb,45,110);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth/window.innerHeight, 0.1, 200);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NoToneMapping;
+renderer.outputEncoding = THREE.sRGBEncoding;
+document.body.appendChild(renderer.domElement);
+
+// ===== LIGHTING =====
+scene.add(new THREE.HemisphereLight(0xffffff,0x557744,1.8));
+const sun = new THREE.DirectionalLight(0xffffff,1.5);
+sun.position.set(10,25,10);
+sun.castShadow = true;
+scene.add(sun);
+
+// ===== MATERIALS =====
+const grassMat = new THREE.MeshBasicMaterial({color:0x55bb44});
+const yellow = new THREE.MeshLambertMaterial({color:0xffdd33});
+const orange = new THREE.MeshLambertMaterial({color:0xff8800});
+const white = new THREE.MeshLambertMaterial({color:0xffffff});
+const black = new THREE.MeshLambertMaterial({color:0x111111});
+const wood = new THREE.MeshBasicMaterial({color:0x754421});
+const leaves = new THREE.MeshBasicMaterial({color:0x168b32});
+const platformMat = new THREE.MeshBasicMaterial({color:0x9b713b});
+
+// ===== ISLAND =====
+const ground = new THREE.Mesh(new THREE.BoxGeometry(100,2,100), grassMat);
+ground.position.y = -1;
+scene.add(ground);
+
+// ===== TREES =====
+function tree(x,z) {
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.3,.4,2,6), wood);
+  trunk.position.set(x,1,z);
+  scene.add(trunk);
+  const top = new THREE.Mesh(new THREE.ConeGeometry(2,4,7), leaves);
+  top.position.set(x,3.5,z);
+  scene.add(top);
+}
+for(let i=0;i<35;i++) {
+  const a = Math.random()*Math.PI*2;
+  const r = 15+Math.random()*30;
+  tree(Math.cos(a)*r, Math.sin(a)*r);
+}
+
+// ===== CLOUDS =====
+for(let i=0;i<15;i++) {
+  const cloud = new THREE.Group();
+  for(let j=0;j<4;j++) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(1.5,8,6), white);
+    puff.position.set(j*1.3, Math.random()*.5, 0);
+    cloud.add(puff);
+  }
+  cloud.position.set(Math.random()*100-50, 15+Math.random()*10, Math.random()*100-50);
+  scene.add(cloud);
+}
+
+// ===== PLAYER (root group: position + rotation; character models live inside) =====
+const gizmo = new THREE.Group();
+scene.add(gizmo);
+
+function sphere(parent,x,y,z,sx,sy,sz,mat) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(1,16,12), mat);
+  mesh.position.set(x,y,z);
+  mesh.scale.set(sx,sy,sz);
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+// ===== CHARACTER 1: GIZMO THE DUCK =====
+const duckModel = new THREE.Group();
+gizmo.add(duckModel);
+
+sphere(duckModel,0,1,0,.65,.65,.8,yellow);       // body
+sphere(duckModel,0,2,-.3,.55,.55,.55,yellow);    // head
+
+// Purple beanie
+const purpleMat = new THREE.MeshLambertMaterial({color:0x8e44ff});
+const yellowHatMat = new THREE.MeshLambertMaterial({color:0xe6b800});
+
+const hat = new THREE.Mesh(new THREE.SphereGeometry(.48,16,12), purpleMat);
+hat.scale.set(1,0.65,1);
+hat.position.set(0,2.48,-0.3);
+duckModel.add(hat);
+
+const rim = new THREE.Mesh(new THREE.CylinderGeometry(.47,.47,.16,16), yellowHatMat);
+rim.position.set(0,2.27,-0.3);
+duckModel.add(rim);
+
+const bobble = new THREE.Mesh(new THREE.SphereGeometry(.12,12,10), yellowHatMat);
+bobble.position.set(0,2.84,-0.3);
+duckModel.add(bobble);
+
+const gCanvas = document.createElement("canvas");
+gCanvas.width = 128;
+gCanvas.height = 128;
+const ctx = gCanvas.getContext("2d");
+ctx.clearRect(0,0,128,128);
+ctx.fillStyle = "#ffdd33";
+ctx.font = "bold 100px Arial";
+ctx.textAlign = "center";
+ctx.textBaseline = "middle";
+ctx.fillText("G",64,65);
+
+const gMaterial = new THREE.MeshBasicMaterial({
+  map: new THREE.CanvasTexture(gCanvas),
+  transparent: true,
+  side: THREE.DoubleSide
+});
+const gLetter = new THREE.Mesh(new THREE.PlaneGeometry(.38,.38), gMaterial);
+gLetter.rotation.y = Math.PI;
+gLetter.position.set(0,2.49,-0.80);
+duckModel.add(gLetter);
+
+// Eyes
+sphere(duckModel,-.2,2.1,-.78,.11,.14,.08,white);
+sphere(duckModel,.2,2.1,-.78,.11,.14,.08,white);
+sphere(duckModel,-.2,2.1,-.85,.055,.07,.04,black);
+sphere(duckModel,.2,2.1,-.85,.055,.07,.04,black);
+
+// Beak
+const beak = new THREE.Mesh(new THREE.ConeGeometry(.22,.45,5), orange);
+beak.rotation.x = Math.PI/2;
+beak.position.set(0,1.95,-.95);
+duckModel.add(beak);
+
+// Wings & feet
+const duckParts = {
+  leftWing:  sphere(duckModel,-.65,1.15,0,.2,.4,.4,yellow),
+  rightWing: sphere(duckModel,.65,1.15,0,.2,.4,.4,yellow),
+  leftFoot:  sphere(duckModel,-.3,.35,-.1,.18,.12,.3,orange),
+  rightFoot: sphere(duckModel,.3,.35,-.1,.18,.12,.3,orange)
+};
+
+// ===== CHARACTER 2: PACKY THE BLUE PIG =====
+const pigModel = new THREE.Group();
+gizmo.add(pigModel);
+
+const pigBlue = new THREE.MeshLambertMaterial({color:0x3d9bff});
+const pigDark = new THREE.MeshLambertMaterial({color:0x2a6fd1});
+const pigHoof = new THREE.MeshLambertMaterial({color:0x1f4f99});
+const pigPink = new THREE.MeshLambertMaterial({color:0xff9ec4});
+const pigNostril = new THREE.MeshLambertMaterial({color:0xc2517f});
+
+sphere(pigModel,0,1,0,.75,.7,.9,pigBlue);         // body
+sphere(pigModel,0,1.95,-.4,.62,.58,.58,pigBlue);  // head
+
+// Snout
+const snout = new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.26,16), pigPink);
+snout.rotation.x = Math.PI/2;
+snout.position.set(0,1.82,-.98);
+snout.castShadow = true;
+pigModel.add(snout);
+sphere(pigModel,-.09,1.82,-1.11,.04,.06,.03,pigNostril);
+sphere(pigModel, .09,1.82,-1.11,.04,.06,.03,pigNostril);
+
+// Eyes & rosy cheeks
+sphere(pigModel,-.24,2.1,-.91,.11,.14,.08,white);
+sphere(pigModel, .24,2.1,-.91,.11,.14,.08,white);
+sphere(pigModel,-.24,2.1,-.98,.055,.07,.04,black);
+sphere(pigModel, .24,2.1,-.98,.055,.07,.04,black);
+sphere(pigModel,-.42,1.9,-.82,.1,.08,.04,pigPink);
+sphere(pigModel, .42,1.9,-.82,.1,.08,.04,pigPink);
+
+// Floppy ears
+function pigEar(side) {
+  const ear = new THREE.Mesh(new THREE.ConeGeometry(.2,.42,8), pigDark);
+  ear.position.set(side*.38,2.5,-.45);
+  ear.rotation.z = -side*.55;
+  ear.rotation.x = -.6;
+  ear.castShadow = true;
+  pigModel.add(ear);
+}
+pigEar(-1);
+pigEar(1);
+
+// Curly tail
+const tail = new THREE.Mesh(new THREE.TorusGeometry(.12,.04,8,16,Math.PI*1.6), pigDark);
+tail.position.set(0,1.15,.88);
+pigModel.add(tail);
+
+// Four legs (each leg is a group: upper leg + hoof, so it can swing as one piece)
+function pigLeg(x,z) {
+  const leg = new THREE.Group();
+  const upper = new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,.6,10), pigDark);
+  upper.position.y = .4;
+  upper.castShadow = true;
+  leg.add(upper);
+  sphere(leg,0,.12,0,.17,.12,.2,pigHoof);
+  leg.position.set(x,0,z);
+  leg.userData.baseZ = z;
+  pigModel.add(leg);
+  return leg;
+}
+const pigParts = {
+  legs: [
+    pigLeg(-.38,-.45), // front left
+    pigLeg( .38,-.45), // front right
+    pigLeg(-.38, .45), // back left
+    pigLeg( .38, .45)  // back right
+  ]
+};
+
+// Tilts Packy forward/back around his body centre (used for long jump and dive poses)
+function setPigPose(angle) {
+  pigModel.rotation.x = angle;
+  pigModel.position.set(0, 1-Math.cos(angle), -Math.sin(angle));
+}
+
+// ===== CHARACTER SWITCHING =====
+const CHARACTERS = {
+  gizmo: { model: duckModel, parts: duckParts, welcome: "HI, I\u2019M GIZMO!",
+           walk: 0.12, run: 0.19, accel: 0.013 },   // the fast one
+  packy: { model: pigModel,  parts: pigParts,  welcome: "OINK! I\u2019M PACKY!",
+           walk: 0.065, run: 0.12, accel: 0.008 }   // steady
+};
+let currentCharacter = "gizmo";
+let anim = duckParts; // parts used by the walking animation
+
+function setCharacter(id, announce) {
+  if(!CHARACTERS[id]) id = "gizmo";
+  currentCharacter = id;
+  for(const key in CHARACTERS) CHARACTERS[key].model.visible = (key === id);
+  anim = CHARACTERS[id].parts;
+  WALK_SPEED = CHARACTERS[id].walk;
+  RUN_SPEED = CHARACTERS[id].run;
+  ACCELERATION = CHARACTERS[id].accel;
+
+  // Cancel any special move and reset Packy's pose
+  longJumping = false;
+  diveState = 0;
+  slideTimer = 0;
+  pigAngle = 0;
+  setPigPose(0);
+  pigModel.scale.y = 1;
+
+  document.querySelectorAll(".charCard").forEach(card => {
+    const selected = card.dataset.char === id;
+    card.classList.toggle("selected", selected);
+    card.setAttribute("aria-pressed", selected);
+    card.querySelector(".charTag").textContent = selected ? "Playing as" : "";
+  });
+
+  try { localStorage.setItem("gizmo64-character", id); } catch(e) {}
+
+  if(announce) {
+    const message = document.getElementById("message");
+    message.textContent = CHARACTERS[id].welcome;
+    setTimeout(() => { message.textContent = ""; },1200);
+  }
+}
+
+// ===== SETTINGS MENU =====
+let settingsOpen = false;
+const settingsOverlay = document.getElementById("settingsOverlay");
+const settingsButton = document.getElementById("settingsButton");
+
+function openSettings() {
+  settingsOpen = true;
+  settingsOverlay.classList.add("open");
+  for(const k in keys) keys[k] = false; // stop any held movement
+  document.querySelector(".charCard.selected").focus();
+}
+
+function closeSettings() {
+  settingsOpen = false;
+  settingsOverlay.classList.remove("open");
+  settingsButton.blur();
+  if(document.activeElement) document.activeElement.blur();
+}
+
+settingsButton.addEventListener("click", openSettings);
+document.getElementById("settingsClose").addEventListener("click", closeSettings);
+settingsOverlay.addEventListener("pointerdown", e => {
+  if(e.target === settingsOverlay) closeSettings();
+});
+document.querySelectorAll(".charCard").forEach(card => {
+  card.addEventListener("click", () => {
+    const id = card.dataset.char;
+    if(id !== currentCharacter) setCharacter(id, true);
+  });
+});
+window.addEventListener("keydown", e => {
+  if(e.code === "Escape" && settingsOpen) { if(shopOpen) closeShop(); else closeSettings(); }
+});
+
+// ===== TURNIPS =====
+const turnips = [];
+const leafMat = new THREE.MeshBasicMaterial({color:0x159c38});
+
+function makeTurnip(x,z) {
+  const group = new THREE.Group();
+  const root = new THREE.Mesh(
+    new THREE.SphereGeometry(.35,10,8),
+    new THREE.MeshBasicMaterial({color:0xf2e5df})
+  );
+  root.scale.set(.8,1.1,.8);
+  group.add(root);
+
+  const top = new THREE.Mesh(new THREE.ConeGeometry(.18,.35,6), leafMat);
+  top.position.y = .38;
+  group.add(top);
+
+  for(let i=0;i<3;i++) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(.13,6,5), leafMat);
+    leaf.position.set(Math.sin(i*2)*.15, .48, Math.cos(i*2)*.15);
+    leaf.scale.set(.5,1.8,.5);
+    group.add(leaf);
+  }
+
+  group.position.set(x,.5,z);
+  scene.add(group);
+  turnips.push(group);
+}
+
+for(let i=0;i<35;i++) {
+  const a = Math.random()*Math.PI*2;
+  const r = 3+Math.random()*35;
+  makeTurnip(Math.cos(a)*r, Math.sin(a)*r);
+}
+
+// ===== PLATFORMS =====
+const platforms = [];
+
+function platform(x,y,z,size) {
+  const p = new THREE.Mesh(new THREE.BoxGeometry(size,1,size), platformMat);
+  p.position.set(x,y,z);
+  scene.add(p);
+  platforms.push({x,y,z,size,mesh:p});
+}
+
+platform(5,2,-5,5);
+platform(12,4,-10,5);
+platform(20,6,-15,6);
+
+// ===== HAT SHOP =====
+const SHOP_X = -10, SHOP_Z = -8;
+
+let flatMats = false;   // true while building the shop, so it is unlit like the island, trees and platforms
+function lam(color, doubleSide) {
+  const side = doubleSide ? THREE.DoubleSide : THREE.FrontSide;
+  return flatMats
+    ? new THREE.MeshBasicMaterial({color, side})
+    : new THREE.MeshLambertMaterial({color, side});
+}
+function addMesh(parent, geo, mat, x, y, z) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x,y,z);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+
+// Each hat is built around the top of a head (y = 0 is the top of the head)
+const HATS = {
+  cap: { name:"Red Cap", price:2, color:"#e63946", build(g) {
+    addMesh(g, new THREE.SphereGeometry(.6,16,10,0,Math.PI*2,0,Math.PI*.33), lam(0xe63946,true), 0,-.52,0);
+    addMesh(g, new THREE.CylinderGeometry(.78,.78,.05,16,1,false,Math.PI/2,Math.PI), lam(0xb82b37,true), 0,-.24,-.02);
+    addMesh(g, new THREE.SphereGeometry(.07,8,6), lam(0xffffff), 0,.09,0);
+  }},
+  party: { name:"Party Hat", price:4, color:"#ff5fa2", build(g) {
+    addMesh(g, new THREE.ConeGeometry(.5,.95,16), lam(0xff5fa2), 0,.225,0);
+    const ring = addMesh(g, new THREE.TorusGeometry(.47,.045,6,18), lam(0xffe34b), 0,-.23,0);
+    ring.rotation.x = Math.PI/2;
+    addMesh(g, new THREE.SphereGeometry(.09,8,6), lam(0xffe34b), 0,.72,0);
+  }},
+  cowboy: { name:"Cowboy Hat", price:5, color:"#a0652d", build(g) {
+    addMesh(g, new THREE.CylinderGeometry(.95,.95,.05,24), lam(0xa0652d), 0,-.2,0);
+    addMesh(g, new THREE.CylinderGeometry(.36,.48,.6,20), lam(0xb97a3a), 0,.08,0);
+    addMesh(g, new THREE.CylinderGeometry(.485,.485,.1,20), lam(0x4d2a12), 0,-.12,0);
+  }},
+  top: { name:"Top Hat", price:7, color:"#222222", build(g) {
+    addMesh(g, new THREE.CylinderGeometry(.42,.46,.8,20), lam(0x222222), 0,.18,0);
+    addMesh(g, new THREE.CylinderGeometry(.75,.75,.06,24), lam(0x222222), 0,-.2,0);
+    addMesh(g, new THREE.CylinderGeometry(.465,.465,.15,20), lam(0xc0392b), 0,-.08,0);
+  }},
+  crown: { name:"Gold Crown", price:10, color:"#ffcc00", build(g) {
+    addMesh(g, new THREE.CylinderGeometry(.5,.46,.4,10,1,true), lam(0xffcc00,true), 0,-.02,0);
+    for(let i=0;i<5;i++) {
+      const a = i/5*Math.PI*2;
+      addMesh(g, new THREE.ConeGeometry(.1,.26,6), lam(0xffcc00), Math.sin(a)*.48,.31,Math.cos(a)*.48);
+    }
+    addMesh(g, new THREE.SphereGeometry(.07,8,6), lam(0xe63946), 0,-.02,-.5);
+  }}
+};
+
+// Where each character's head top sits, and how much to scale hats for that head
+const HAT_ANCHOR = {
+  gizmo: { y:2.5,  z:-.3, s:1 },
+  packy: { y:2.47, z:-.4, s:1.12 }
+};
+
+// One copy of every hat on each character, shown only when worn
+const hatMeshes = { gizmo:{}, packy:{} };
+for(const cid in hatMeshes) {
+  const parent = cid === "gizmo" ? duckModel : pigModel;
+  const A = HAT_ANCHOR[cid];
+  for(const id in HATS) {
+    const g = new THREE.Group();
+    HATS[id].build(g);
+    g.position.set(0, A.y, A.z);
+    g.scale.setScalar(A.s);
+    g.visible = false;
+    parent.add(g);
+    hatMeshes[cid][id] = g;
+  }
+}
+
+flatMats = true;
+
+// ----- The shop building -----
+const shop = new THREE.Group();
+shop.position.set(SHOP_X, 0, SHOP_Z);
+scene.add(shop);
+
+function shopBox(w,h,d,x,y,z,color) {
+  return addMesh(shop, new THREE.BoxGeometry(w,h,d), lam(color), x,y,z);
+}
+shopBox(4.2,1.1,1.4, 0,.55,0, 0xb9824a);        // counter
+shopBox(4.6,.15,1.8, 0,1.18,0, 0xe8c48a);       // counter top
+shopBox(4.4,4.7,.2, 0,2.35,-2.0, 0xfff1c9);     // back wall
+for(const px of [-2.1,2.1]) {
+  for(const pz of [.8,-1.8]) {
+    addMesh(shop, new THREE.CylinderGeometry(.12,.12,3.2,8), lam(0x754421), px,1.6,pz);
+  }
+}
+for(let i=0;i<6;i++) {                          // striped awning
+  const stripe = shopBox(.76,.12,4.0, (i-2.5)*.76,3.3,-.4, i%2 ? 0xffffff : 0xe63946);
+  stripe.rotation.x = .18;
+}
+shopBox(3.6,.9,.15, 0,4.15,-1.88, 0x78421e);    // sign board
+
+const signCanvas = document.createElement("canvas");
+signCanvas.width = 256;
+signCanvas.height = 64;
+const sctx = signCanvas.getContext("2d");
+sctx.fillStyle = "#ffe34b";
+sctx.font = "bold 44px Arial";
+sctx.textAlign = "center";
+sctx.textBaseline = "middle";
+sctx.fillText("HAT SHOP", 128, 34);
+const signPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(3.4,.85),
+  new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(signCanvas), transparent:true})
+);
+signPlane.position.set(0,4.15,-1.79);
+shop.add(signPlane);
+
+const mat = new THREE.Mesh(new THREE.CircleGeometry(2.2,24), new THREE.MeshBasicMaterial({color:0xd9b977}));
+mat.rotation.x = -Math.PI/2;
+mat.position.set(0,.03,3.2);
+shop.add(mat);
+
+// Name plaque on the front of the counter
+const plaqueCanvas = document.createElement("canvas");
+plaqueCanvas.width = 256;
+plaqueCanvas.height = 64;
+const pctx = plaqueCanvas.getContext("2d");
+pctx.fillStyle = "#78421e";
+pctx.fillRect(0,0,256,64);
+pctx.fillStyle = "#ffe34b";
+pctx.font = "bold 40px Arial";
+pctx.textAlign = "center";
+pctx.textBaseline = "middle";
+pctx.fillText("RUFUS", 128, 34);
+const plaque = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.3,.32),
+  new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(plaqueCanvas)})
+);
+plaque.position.set(0,.62,.71);
+shop.add(plaque);
+
+// Rufus the shopkeeper: Gizmo's model with a green head, brown body, white wings and no beanie
+const rufus = new THREE.Group();
+rufus.position.set(0,0,-.8);
+rufus.rotation.y = Math.PI;      // models face -z, so turn him to face the customers
+shop.add(rufus);
+
+const rufusGreen = new THREE.MeshLambertMaterial({color:0x2fa84f});
+const rufusBrown = new THREE.MeshLambertMaterial({color:0x8b5a2b});
+
+sphere(rufus,0,1,0,.65,.65,.8,rufusBrown);        // body
+sphere(rufus,0,2,-.3,.55,.55,.55,rufusGreen);     // head
+sphere(rufus,-.2,2.1,-.78,.11,.14,.08,white);     // eyes
+sphere(rufus,.2,2.1,-.78,.11,.14,.08,white);
+sphere(rufus,-.2,2.1,-.85,.055,.07,.04,black);
+sphere(rufus,.2,2.1,-.85,.055,.07,.04,black);
+const rufusBeak = new THREE.Mesh(new THREE.ConeGeometry(.22,.45,5), orange);
+rufusBeak.rotation.x = Math.PI/2;
+rufusBeak.position.set(0,1.95,-.95);
+rufus.add(rufusBeak);
+sphere(rufus,-.65,1.15,0,.2,.4,.4,white);         // wings
+sphere(rufus,.65,1.15,0,.2,.4,.4,white);
+sphere(rufus,-.3,.35,-.1,.18,.12,.3,orange);      // feet
+sphere(rufus,.3,.35,-.1,.18,.12,.3,orange);
+
+// Spinning hats on display
+const shopDisplay = [];
+Object.keys(HATS).forEach((id,i) => {
+  const g = new THREE.Group();
+  HATS[id].build(g);
+  g.scale.setScalar(.55);
+  g.position.set((i-2)*.9, 1.45, .65);
+  shop.add(g);
+  shopDisplay.push(g);
+});
+
+flatMats = false;
+
+// ----- Wallet, owned hats, equipped hats (saved in the browser) -----
+let wallet = 0;
+let ownedHats = [];
+let equippedHats = { gizmo:null, packy:null };
+let shopTarget = "gizmo";
+let shopOpen = false;
+let nearShop = false;
+
+function loadHatSave() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("gizmo64-shop") || "null");
+    if(!saved) return;
+    wallet = Math.max(0, Number(saved.wallet) || 0);
+    ownedHats = (saved.owned || []).filter(id => HATS[id]);
+    for(const c in equippedHats) {
+      const h = saved.equipped && saved.equipped[c];
+      equippedHats[c] = (h && ownedHats.includes(h)) ? h : null;
+    }
+  } catch(e) {}
+}
+
+function saveHats() {
+  try {
+    localStorage.setItem("gizmo64-shop", JSON.stringify({wallet, owned:ownedHats, equipped:equippedHats}));
+  } catch(e) {}
+}
+
+function applyHats() {
+  for(const c in hatMeshes) {
+    for(const id in hatMeshes[c]) hatMeshes[c][id].visible = (equippedHats[c] === id);
+  }
+  // Gizmo's purple beanie is hidden while he wears a shop hat
+  const beanie = !equippedHats.gizmo;
+  hat.visible = rim.visible = bobble.visible = gLetter.visible = beanie;
+}
+
+function updateWalletDisplay() {
+  document.getElementById("wallet").textContent = wallet;
+}
+
+// ----- Shop menu -----
+const shopOverlay = document.getElementById("shopOverlay");
+const hatList = document.getElementById("hatList");
+
+function renderShop() {
+  document.getElementById("shopWallet").textContent = "Your turnips: " + wallet;
+  document.querySelectorAll(".whoBtn").forEach(b => b.classList.toggle("active", b.dataset.who === shopTarget));
+  hatList.innerHTML = "";
+  for(const id in HATS) {
+    const h = HATS[id];
+    const owned = ownedHats.includes(id);
+    const worn = equippedHats[shopTarget] === id;
+    let action = "buy", label = "BUY", disabled = wallet < h.price;
+    if(owned && !worn) { action = "wear"; label = "WEAR"; disabled = false; }
+    if(worn) { action = "off"; label = "TAKE OFF"; disabled = false; }
+    const card = document.createElement("div");
+    card.className = "hatCard" + (worn ? " worn" : "");
+    card.innerHTML =
+      '<span class="hatSwatch" style="background:' + h.color + '"></span>' +
+      '<span class="hatName">' + h.name + '</span>' +
+      '<span class="hatPrice">' + (owned ? "Owned" : h.price + " turnips") + '</span>' +
+      '<button class="hatBtn' + (worn ? " unequip" : "") + '" data-hat="' + id + '" data-action="' + action + '"' +
+      (disabled ? " disabled" : "") + '>' + label + '</button>';
+    hatList.appendChild(card);
+  }
+}
+
+function openShop() {
+  settingsOpen = true;            // pauses the game controls, same as the settings menu
+  shopOpen = true;
+  shopTarget = currentCharacter;
+  duckQuack(0, .8);   // Rufus says hello
+  for(const k in keys) keys[k] = false;
+  renderShop();
+  shopOverlay.classList.add("open");
+  document.getElementById("shopClose").focus();
+}
+
+function closeShop() {
+  settingsOpen = false;
+  shopOpen = false;
+  shopOverlay.classList.remove("open");
+  if(document.activeElement) document.activeElement.blur();
+}
+
+document.getElementById("shopClose").addEventListener("click", closeShop);
+shopOverlay.addEventListener("pointerdown", e => {
+  if(e.target === shopOverlay) closeShop();
+});
+document.querySelectorAll(".whoBtn").forEach(b => {
+  b.addEventListener("click", () => { shopTarget = b.dataset.who; renderShop(); });
+});
+hatList.addEventListener("click", e => {
+  const btn = e.target.closest(".hatBtn");
+  if(!btn || btn.disabled) return;
+  const id = btn.dataset.hat;
+  const action = btn.dataset.action;
+  if(action === "buy" && wallet >= HATS[id].price) {
+    wallet -= HATS[id].price;
+    ownedHats.push(id);
+    equippedHats[shopTarget] = id;
+    playCoinSound();
+  } else if(action === "wear") {
+    equippedHats[shopTarget] = id;
+  } else if(action === "off") {
+    equippedHats[shopTarget] = null;
+  }
+  saveHats();
+  applyHats();
+  updateWalletDisplay();
+  renderShop();
+});
+
+loadHatSave();
+applyHats();
+updateWalletDisplay();
+
+// ===== CLICK-TO-MOVE =====
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const clickSurfaces = [ground, ...platforms.map(p => p.mesh)];
+
+let moveTarget = null; // {x, y, z} where y is the surface height clicked
+
+const marker = new THREE.Mesh(
+  new THREE.RingGeometry(.35,.55,24),
+  new THREE.MeshBasicMaterial({color:0xffe34b, side:THREE.DoubleSide, transparent:true, opacity:.9})
+);
+marker.rotation.x = -Math.PI/2;
+marker.visible = false;
+scene.add(marker);
+
+function clearMoveTarget() {
+  moveTarget = null;
+  marker.visible = false;
+}
+
+renderer.domElement.addEventListener("pointerdown", e => {
+  if(e.button !== 0) return;
+  if(settingsOpen) return;
+
+  pointer.x = (e.clientX/window.innerWidth)*2 - 1;
+  pointer.y = -(e.clientY/window.innerHeight)*2 + 1;
+
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(clickSurfaces);
+
+  if(hits.length > 0) {
+    const pt = hits[0].point;
+    moveTarget = {x:pt.x, y:pt.y, z:pt.z};
+    marker.position.set(pt.x, pt.y+.05, pt.z);
+    marker.visible = true;
+  }
+});
+
+// ===== KEYBOARD CONTROLS =====
+const keys = {};
+
+window.addEventListener("keydown", e => {
+  if(settingsOpen) return;
+  keys[e.code] = true;
+  if(e.code === "Space") e.preventDefault();
+});
+window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+// ===== CAMERA SETTINGS =====
+let cameraAngle = 0;
+let cameraHeight = 5;
+const CAMERA_SPEED = 0.035;
+const CAMERA_HEIGHT_SPEED = 0.08;
+
+// ===== MOVEMENT SETTINGS =====
+let velocity = new THREE.Vector3();
+let verticalVelocity = 0;
+let jumpCount = 0;
+let walkTime = 0;
+let score = 0;
+
+let WALK_SPEED = 0.12;      // set per character in setCharacter()
+let RUN_SPEED = 0.19;
+let ACCELERATION = 0.013;
+const FRICTION = 0.86;
+
+// Packy special moves
+const LONG_JUMP_SPEED = 0.31;   // horizontal speed of a long jump
+const LONG_JUMP_LIFT  = 0.19;   // lower and flatter than a normal jump
+const DIVE_SPEED      = 0.24;
+const DIVE_LIFT       = 0.07;   // small hop at the start of a dive
+const CROUCH_SPEED    = 0.4;    // crouch-walk speed multiplier
+let longJumping = false;
+let diveState = 0;              // 0 = none, 1 = diving through the air, 2 = belly sliding
+let slideTimer = 0;             // frames left of a landing slide
+let slideFriction = FRICTION;
+let wasCrouching = false;
+let pigAngle = 0;               // current forward tilt of Packy
+
+const clock = new THREE.Clock();
+gizmo.position.set(0,0,0);
+
+// ===== SOUND EFFECTS (separate from the music, made with Web Audio) =====
+let sfxCtx = null;
+let noiseBuffer = null;
+
+function getSfx() {
+  if(!sfxCtx) {
+    try { sfxCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    catch(e) { return null; }
+  }
+  if(sfxCtx.state === "suspended") sfxCtx.resume();
+  return sfxCtx;
+}
+
+// One synthesized voice: pts = [[seconds, frequency], ...] pitch glide
+function playSfx(o) {
+  const ac = getSfx();
+  if(!ac) return;
+  const t0 = ac.currentTime + (o.delay || 0);
+  const vol = o.vol || .15;
+
+  const osc = ac.createOscillator();
+  osc.type = o.type || "square";
+  osc.frequency.setValueAtTime(o.pts[0][1], t0);
+  for(let i=1;i<o.pts.length;i++) {
+    osc.frequency.exponentialRampToValueAtTime(o.pts[i][1], t0 + o.pts[i][0]);
+  }
+
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + .015);
+  gain.gain.exponentialRampToValueAtTime(.0001, t0 + o.dur);
+
+  let last = osc;
+  if(o.filter) {
+    const f = ac.createBiquadFilter();
+    f.type = o.filter;
+    f.frequency.value = o.ff;
+    f.Q.value = o.q || 1;
+    osc.connect(f);
+    last = f;
+  }
+  last.connect(gain);
+  gain.connect(ac.destination);
+  osc.start(t0);
+  osc.stop(t0 + o.dur + .02);
+}
+
+// Airy whoosh (filtered noise that sweeps upward)
+function playWhoosh(delay, dur, vol) {
+  const ac = getSfx();
+  if(!ac) return;
+  if(!noiseBuffer) {
+    noiseBuffer = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for(let i=0;i<data.length;i++) data[i] = Math.random()*2-1;
+  }
+  const t0 = ac.currentTime + delay;
+  const src = ac.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+
+  const filter = ac.createBiquadFilter();
+  filter.type = "bandpass";
+  filter.Q.value = 1.2;
+  filter.frequency.setValueAtTime(400, t0);
+  filter.frequency.exponentialRampToValueAtTime(2200, t0 + dur);
+
+  const gain = ac.createGain();
+  gain.gain.setValueAtTime(.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(vol, t0 + dur*.35);
+  gain.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ac.destination);
+  src.start(t0);
+  src.stop(t0 + dur + .02);
+}
+
+function duckQuack(delay, pitch) {
+  playSfx({
+    type:"sawtooth", delay,
+    pts:[[0,620*pitch],[.06,480*pitch],[.13,360*pitch]],
+    dur:.15, vol:.16, filter:"bandpass", ff:1100, q:2.5
+  });
+}
+
+function pigOink(delay, pitch) {
+  playSfx({
+    type:"sawtooth", delay,
+    pts:[[0,230*pitch],[.07,160*pitch],[.12,200*pitch],[.2,130*pitch]],
+    dur:.22, vol:.16, filter:"lowpass", ff:1000, q:4
+  });
+}
+
+// step 1 = normal jump, step 2 = double jump
+function playJumpSound(step) {
+  if(currentCharacter === "packy") {
+    if(step === 1) pigOink(0, 1);
+    else { pigOink(0, 1.45); pigOink(.12, 1.7); }
+  } else {
+    if(step === 1) duckQuack(0, 1);
+    else { duckQuack(0, 1.25); duckQuack(.11, 1.45); }
+  }
+}
+
+function playLongJumpSound() {
+  pigOink(0, 1.2);
+  playSfx({   // rising "wahoo" glide
+    type:"square", delay:.04,
+    pts:[[0,280],[.12,520],[.3,760],[.5,380]],
+    dur:.52, vol:.12, filter:"lowpass", ff:1400, q:2
+  });
+  playWhoosh(.05, .45, .09);
+}
+
+// Squeaky "squash" when Packy crouches
+function playSquashSound() {
+  playSfx({ type:"sine", pts:[[0,420],[.09,190],[.16,230]], dur:.17, vol:.18 });
+  playSfx({ type:"triangle", pts:[[0,820],[.08,380]], dur:.1, vol:.06 });
+}
+
+// Two-note coin sound for buying a hat
+function playCoinSound() {
+  playSfx({ type:"square", pts:[[0,988],[.08,988]], dur:.09, vol:.08 });
+  playSfx({ type:"square", delay:.09, pts:[[0,1319],[.25,1319]], dur:.25, vol:.08 });
+}
+
+// ===== JUMPING & SPECIAL MOVES =====
+function doJump() {
+  if(longJumping || diveState === 1) return;      // no jumping mid long jump or dive
+  if(diveState === 2 || slideTimer > 0) {         // jump out of a slide
+    diveState = 0;
+    slideTimer = 0;
+  }
+  if(jumpCount < 2) {
+    playJumpSound(jumpCount === 0 ? 1 : 2);
+    verticalVelocity = jumpCount === 0 ? .22 : .18;
+    jumpCount++;
+  }
+}
+
+function longJump() {
+  // Launch in the direction Packy is facing
+  velocity.x = -Math.sin(gizmo.rotation.y)*LONG_JUMP_SPEED;
+  velocity.z = -Math.cos(gizmo.rotation.y)*LONG_JUMP_SPEED;
+  verticalVelocity = LONG_JUMP_LIFT;
+  jumpCount = 2;             // no double jump after a long jump
+  longJumping = true;
+  playLongJumpSound();
+  clearMoveTarget();
+}
+
+function dive() {
+  if(currentCharacter !== "packy") return;
+  if(verticalVelocity === 0 || diveState !== 0) return;   // must be in the air
+  velocity.x = -Math.sin(gizmo.rotation.y)*DIVE_SPEED;
+  velocity.z = -Math.cos(gizmo.rotation.y)*DIVE_SPEED;
+  verticalVelocity = DIVE_LIFT;
+  longJumping = false;
+  diveState = 1;
+  clearMoveTarget();
+}
+
+// Called every frame the player is standing on something
+function land() {
+  verticalVelocity = 0;
+  jumpCount = 0;
+  if(longJumping) {
+    longJumping = false;
+    slideTimer = 14;
+    slideFriction = 0.9;
+  }
+  if(diveState === 1) {
+    diveState = 2;
+    slideTimer = 30;
+    slideFriction = 0.95;
+  }
+}
+
+window.addEventListener("keydown", e => {
+  if(settingsOpen || e.repeat) return;
+  if(e.code === "Space") {
+    if(currentCharacter === "packy" && keys.KeyC && verticalVelocity === 0) longJump();
+    else doJump();
+  }
+  if(e.code === "KeyE") dive();
+  if(e.code === "KeyB" && nearShop) openShop();
+});
+
+// ===== BACKGROUND MUSIC =====
+let audioContext;
+let musicPlaying = false;
+let musicTimer;
+let masterVolume;
+
+const musicButton = document.getElementById("musicButton");
+const volumeSlider = document.getElementById("musicVolume");
+
+function startMusic() {
+  if (musicPlaying) return;
+  audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  masterVolume = audioContext.createGain();
+  masterVolume.gain.value = Number(volumeSlider.value);
+  masterVolume.connect(audioContext.destination);
+  musicPlaying = true;
+  audioContext.resume();
+  musicButton.textContent = "STOP MUSIC";
+  playMelody();
+}
+
+function playNote(frequency, startTime, duration, volume=0.15) {
+  const oscillator = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  oscillator.type = "square";
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(0, startTime);
+  gain.gain.linearRampToValueAtTime(volume, startTime + 0.02);
+  gain.gain.setValueAtTime(volume, startTime + duration - 0.04);
+  gain.gain.linearRampToValueAtTime(0, startTime + duration);
+  oscillator.connect(gain);
+  gain.connect(masterVolume);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + duration);
+}
+
+function playMelody() {
+  if (!musicPlaying) return;
+
+  const melody = [
+    523, 659, 784, 659, 587, 698, 880, 698,
+    523, 659, 784, 1047, 880, 784, 659, 587,
+    523, 587, 659, 784, 880, 784, 659, 523,
+    587, 659, 784, 880, 784, 659, 587, 523
+  ];
+  const bass = [131, 165, 196, 165, 147, 175, 220, 175];
+  const beat = 0.22;
+  const start = audioContext.currentTime + 0.05;
+
+  for (let i = 0; i < melody.length; i++) {
+    playNote(melody[i], start + i*beat, beat*0.85, 0.10);
+    if (i % 4 === 0) {
+      playNote(bass[(i/4) % bass.length], start + i*beat, beat*3.5, 0.12);
+    }
+  }
+
+  musicTimer = setTimeout(playMelody, melody.length * beat * 1000);
+}
+
+function stopMusic() {
+  musicPlaying = false;
+  clearTimeout(musicTimer);
+  if (audioContext) {
+    audioContext.close();
+    audioContext = null;
+  }
+  musicButton.textContent = "PLAY MUSIC";
+}
+
+musicButton.addEventListener("click", () => {
+  if (musicPlaying) stopMusic(); else startMusic();
+});
+
+volumeSlider.addEventListener("input", () => {
+  if (masterVolume) masterVolume.gain.value = Number(volumeSlider.value);
+});
+
+// ===== RESTORE SAVED CHARACTER =====
+let savedCharacter = "gizmo";
+try { savedCharacter = localStorage.getItem("gizmo64-character") || "gizmo"; } catch(e) {}
+setCharacter(savedCharacter, false);
+
+// ===== MAIN GAME LOOP =====
+function animate() {
+
+  requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(),.04);
+  const frame = dt*60;
+
+  // Camera arrow controls
+  if(keys.ArrowLeft) cameraAngle += CAMERA_SPEED*frame;
+  if(keys.ArrowRight) cameraAngle -= CAMERA_SPEED*frame;
+  if(keys.ArrowUp) cameraHeight += CAMERA_HEIGHT_SPEED*frame;
+  if(keys.ArrowDown) cameraHeight -= CAMERA_HEIGHT_SPEED*frame;
+  cameraHeight = THREE.MathUtils.clamp(cameraHeight,2,10);
+
+  // Special move state
+  if(slideTimer > 0) {
+    slideTimer -= frame;
+    if(slideTimer <= 0) {
+      slideTimer = 0;
+      diveState = 0;
+    }
+  }
+  const locked = longJumping || diveState !== 0 || slideTimer > 0;   // no steering during special moves
+  const crouching = currentCharacter === "packy" && keys.KeyC && verticalVelocity === 0 && !locked;
+  if(crouching && !wasCrouching) playSquashSound();
+  wasCrouching = crouching;
+
+  // Camera directions
+  const forward = new THREE.Vector3(-Math.sin(cameraAngle),0,-Math.cos(cameraAngle));
+  const right = new THREE.Vector3(Math.cos(cameraAngle),0,-Math.sin(cameraAngle));
+
+  // Keyboard input
+  const direction = new THREE.Vector3();
+  if(!locked) {
+    if(keys.KeyW) direction.add(forward);
+    if(keys.KeyS) direction.sub(forward);
+    if(keys.KeyD) direction.add(right);
+    if(keys.KeyA) direction.sub(right);
+  }
+
+  // Keyboard movement cancels click-to-move
+  if(direction.length() > 0 && moveTarget) clearMoveTarget();
+
+  // Click-to-move steering
+  if(moveTarget && !locked) {
+    const dx = moveTarget.x - gizmo.position.x;
+    const dz = moveTarget.z - gizmo.position.z;
+    const dist = Math.sqrt(dx*dx + dz*dz);
+
+    if(dist < 0.35) {
+      clearMoveTarget();
+    } else {
+      direction.set(dx,0,dz);
+
+      // Auto-jump up to a higher platform when close to it
+      const needsJump = moveTarget.y + 0.5 > gizmo.position.y + 1;
+      if(needsJump && dist < 3.5 && verticalVelocity <= 0.02 && jumpCount < 2) {
+        doJump();
+      }
+    }
+  }
+
+  const moving = direction.length() > 0;
+
+  if(moving) {
+    direction.normalize();
+
+    velocity.x += direction.x*ACCELERATION*frame;
+    velocity.z += direction.z*ACCELERATION*frame;
+
+    const targetRotation = Math.atan2(-direction.x,-direction.z);
+    let diff = targetRotation-gizmo.rotation.y;
+    diff = Math.atan2(Math.sin(diff),Math.cos(diff));
+    gizmo.rotation.y += diff*.15;
+  }
+
+  // Speed limit
+  const running = keys.ShiftLeft || keys.ShiftRight;
+  let maxSpeed = running ? RUN_SPEED : WALK_SPEED;
+  if(crouching) maxSpeed = WALK_SPEED*CROUCH_SPEED;
+  if(locked) maxSpeed = 0.34;
+  const horizontalSpeed = Math.sqrt(velocity.x*velocity.x + velocity.z*velocity.z);
+
+  if(horizontalSpeed > maxSpeed) {
+    velocity.x *= maxSpeed/horizontalSpeed;
+    velocity.z *= maxSpeed/horizontalSpeed;
+  }
+
+  // Friction (no friction in the air during a long jump or dive; slides slow down gently)
+  if(!moving) {
+    let fr = FRICTION;
+    if(longJumping || diveState === 1) fr = 1;
+    else if(slideTimer > 0) fr = slideFriction;
+    velocity.x *= Math.pow(fr,frame);
+    velocity.z *= Math.pow(fr,frame);
+  }
+
+  // Move player
+  gizmo.position.x += velocity.x*frame;
+  gizmo.position.z += velocity.z*frame;
+
+  // Walking animation (works for whichever character is active)
+  if(moving && gizmo.position.y===0) {
+    walkTime += dt*10;
+    if(anim.legs) {
+      // Four-legged trot: diagonal pairs swing together
+      const swing = Math.sin(walkTime)*.15;
+      const [frontLeft, frontRight, backLeft, backRight] = anim.legs;
+      frontLeft.position.z  = frontLeft.userData.baseZ + swing;
+      backRight.position.z  = backRight.userData.baseZ + swing;
+      frontRight.position.z = frontRight.userData.baseZ - swing;
+      backLeft.position.z   = backLeft.userData.baseZ - swing;
+    } else {
+      anim.leftFoot.position.z = -.1+Math.sin(walkTime)*.15;
+      anim.rightFoot.position.z = -.1-Math.sin(walkTime)*.15;
+      anim.leftWing.rotation.z = Math.sin(walkTime)*.2;
+      anim.rightWing.rotation.z = -Math.sin(walkTime)*.2;
+    }
+  }
+
+  // Packy poses: crouch squash, long jump stretch, dive tilt
+  if(currentCharacter === "packy") {
+    const k = Math.min(1, .25*frame);
+    const targetAngle = diveState !== 0 ? -1.3 : (longJumping ? -.5 : 0);
+    pigAngle += (targetAngle - pigAngle)*k;
+    setPigPose(pigAngle);
+    pigModel.scale.y += ((crouching ? .65 : 1) - pigModel.scale.y)*k;
+  }
+
+  // Gravity
+  verticalVelocity -= .012*frame;
+  gizmo.position.y += verticalVelocity*frame;
+
+  if(gizmo.position.y <= 0) {
+    gizmo.position.y = 0;
+    land();
+  }
+
+  // Platform collision
+  for(const p of platforms) {
+    const dx = Math.abs(gizmo.position.x-p.x);
+    const dz = Math.abs(gizmo.position.z-p.z);
+
+    if(
+      dx < p.size/2+.4 &&
+      dz < p.size/2+.4 &&
+      gizmo.position.y >= p.y+.5 &&
+      gizmo.position.y <= p.y+1.1 &&
+      verticalVelocity < 0
+    ) {
+      gizmo.position.y = p.y+1.05;
+      land();
+    }
+  }
+
+  // Shop: spin the display hats and show the prompt when close
+  for(const g of shopDisplay) g.rotation.y += dt*1.2;
+  rufus.position.y = Math.sin(performance.now()*.003)*.03;
+  const rdx = gizmo.position.x - (SHOP_X + rufus.position.x);
+  const rdz = gizmo.position.z - (SHOP_Z + rufus.position.z);
+  let rufusWant = Math.PI;                                  // facing the customers
+  if(Math.hypot(rdx,rdz) < 9) {
+    rufusWant = Math.atan2(-rdx,-rdz);
+    let rel = Math.atan2(Math.sin(rufusWant-Math.PI), Math.cos(rufusWant-Math.PI));
+    rel = THREE.MathUtils.clamp(rel,-1,1);                  // never turns his back on the counter
+    rufusWant = Math.PI + rel;
+  }
+  rufus.rotation.y += Math.atan2(Math.sin(rufusWant-rufus.rotation.y), Math.cos(rufusWant-rufus.rotation.y))*.08;
+  const shopDist = Math.hypot(gizmo.position.x - SHOP_X, gizmo.position.z - (SHOP_Z + 3));
+  nearShop = !settingsOpen && shopDist < 4.5;
+  document.getElementById("shopPrompt").style.display = nearShop ? "block" : "none";
+
+  // Click marker pulse
+  if(marker.visible) {
+    const s = 1 + Math.sin(performance.now()*.008)*.15;
+    marker.scale.set(s,s,s);
+  }
+
+  // Turnip collection
+  for(let i=turnips.length-1;i>=0;i--) {
+    const t = turnips[i];
+    t.rotation.y += dt*2;
+    t.position.y = .5+Math.sin(performance.now()*.003+i)*.12;
+
+    if(gizmo.position.distanceTo(t.position) < 1.3) {
+      scene.remove(t);
+      turnips.splice(i,1);
+      score++;
+      wallet++;
+      saveHats();
+      updateWalletDisplay();
+      document.getElementById("score").textContent = score;
+
+      const message = document.getElementById("message");
+      message.textContent = score===35 ? "ALL TURNIPS COLLECTED!" : "YUMMY! +1 TURNIP";
+      setTimeout(() => { message.textContent = ""; },1200);
+    }
+  }
+
+  // Camera follow
+  const cameraTarget = new THREE.Vector3(
+    gizmo.position.x+Math.sin(cameraAngle)*9,
+    gizmo.position.y+cameraHeight,
+    gizmo.position.z+Math.cos(cameraAngle)*9
+  );
+  camera.position.lerp(cameraTarget,.12);
+  camera.lookAt(gizmo.position.x, gizmo.position.y+1, gizmo.position.z);
+
+  renderer.render(scene,camera);
+}
+
+animate();
+
+// ===== WINDOW RESIZE =====
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="multiplayer.js"></script>
+</body>
+</html>
