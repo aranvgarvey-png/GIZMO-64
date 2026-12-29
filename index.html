@@ -54,6 +54,7 @@ canvas { cursor:pointer; }
 .charIcon { width:54px; height:54px; border-radius:50%; border:4px solid #4d2a12; }
 .charIcon.duck { background:#ffdd33; }
 .charIcon.bluePig { background:#3d9bff; }
+.charImg { width:80px; height:80px; object-fit:contain; }
 .charName { font-size:18px; font-weight:bold; }
 .charNote { font-size:13px; opacity:.8; text-align:center; }
 .charTag { min-height:18px; font-size:13px; font-weight:bold; color:#2f9e44; }
@@ -73,6 +74,7 @@ canvas { cursor:pointer; }
 .hatCard { display:flex; flex-direction:column; align-items:center; gap:6px; padding:12px 8px; border:4px solid #d9b977; border-radius:14px; background:#fffdf2; }
 .hatCard.worn { border-color:#2f9e44; background:#e6f9d9; }
 .hatSwatch { width:44px; height:44px; border-radius:50%; border:4px solid #4d2a12; }
+.hatImg { width:96px; height:96px; object-fit:contain; }
 .hatName { font-weight:bold; font-size:16px; }
 .hatPrice { font-size:13px; opacity:.85; }
 .hatBtn { padding:7px 14px; border:0; border-radius:10px; cursor:pointer; font:inherit; font-weight:bold; color:#fff; background:#2f9e44; }
@@ -668,6 +670,99 @@ Object.keys(HATS).forEach((id,i) => {
 
 flatMats = false;
 
+// ----- Pictures of each hat for the shop menu (each hat is rendered once into a small image) -----
+(function makeHatPictures() {
+  try {
+    const size = 160;
+    const r = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+    r.setPixelRatio(1);
+    r.setSize(size, size);
+    r.outputEncoding = THREE.sRGBEncoding;
+
+    const pictureScene = new THREE.Scene();
+    pictureScene.add(new THREE.AmbientLight(0xffffff, .75));
+    const pictureLight = new THREE.DirectionalLight(0xffffff, .9);
+    pictureLight.position.set(2,4,5);
+    pictureScene.add(pictureLight);
+
+    const pictureCam = new THREE.PerspectiveCamera(35, 1, .1, 30);
+
+    for(const id in HATS) {
+      const g = new THREE.Group();
+      HATS[id].build(g);
+      g.rotation.y = -.5;                    // turned slightly so it looks 3D
+      pictureScene.add(g);
+      g.updateMatrixWorld(true);
+
+      const box = new THREE.Box3().setFromObject(g);
+      const center = box.getCenter(new THREE.Vector3());
+      const dims = box.getSize(new THREE.Vector3());
+      const dist = Math.max(dims.x, dims.y, dims.z) * 2;
+      pictureCam.position.set(center.x, center.y + dist*.3, center.z + dist);
+      pictureCam.lookAt(center);
+
+      r.render(pictureScene, pictureCam);
+      HATS[id].img = r.domElement.toDataURL("image/png");
+      pictureScene.remove(g);
+    }
+    r.dispose();
+    if(r.forceContextLoss) r.forceContextLoss();
+  } catch(e) {}   // if anything goes wrong the menu falls back to colored dots
+})();
+
+// ----- Pictures of Gizmo and Packy for the character menu -----
+// Runs before any hats are equipped, so each character shows his normal look (Gizmo in his beanie).
+(function makeCharacterPictures() {
+  try {
+    const size = 200;
+    const r = new THREE.WebGLRenderer({antialias:true, alpha:true, preserveDrawingBuffer:true});
+    r.setPixelRatio(1);
+    r.setSize(size, size);
+    r.outputEncoding = THREE.sRGBEncoding;
+
+    const pictureScene = new THREE.Scene();
+    pictureScene.add(new THREE.AmbientLight(0xffffff, .75));
+    const pictureLight = new THREE.DirectionalLight(0xffffff, .9);
+    pictureLight.position.set(2,4,5);
+    pictureScene.add(pictureLight);
+    const pictureCam = new THREE.PerspectiveCamera(35, 1, .1, 40);
+
+    const pictures = {};
+    for(const id in CHARACTERS) {
+      const copy = CHARACTERS[id].model.clone();
+      copy.visible = true;
+      copy.rotation.y = Math.PI - .5;          // faces the camera, turned slightly
+      pictureScene.add(copy);
+      copy.updateMatrixWorld(true);
+
+      const box = new THREE.Box3().setFromObject(copy);
+      const center = box.getCenter(new THREE.Vector3());
+      const dims = box.getSize(new THREE.Vector3());
+      const dist = Math.max(dims.x, dims.y, dims.z) * 2.1;
+      pictureCam.position.set(center.x, center.y + dist*.12, center.z + dist);
+      pictureCam.lookAt(center);
+
+      r.render(pictureScene, pictureCam);
+      pictures[id] = r.domElement.toDataURL("image/png");
+      pictureScene.remove(copy);
+    }
+    r.dispose();
+    if(r.forceContextLoss) r.forceContextLoss();
+
+    // Swap the colored dots for the pictures
+    document.querySelectorAll(".charCard").forEach(card => {
+      const dot = card.querySelector(".charIcon");
+      const src = pictures[card.dataset.char];
+      if(!dot || !src) return;
+      const img = document.createElement("img");
+      img.className = "charImg";
+      img.src = src;
+      img.alt = card.dataset.char === "packy" ? "Packy" : "Gizmo";
+      dot.replaceWith(img);
+    });
+  } catch(e) {}   // if anything goes wrong the menu keeps the colored dots
+})();
+
 // ----- Wallet, owned hats, equipped hats (saved in the browser) -----
 let wallet = 0;
 let ownedHats = [];
@@ -726,7 +821,8 @@ function renderShop() {
     const card = document.createElement("div");
     card.className = "hatCard" + (worn ? " worn" : "");
     card.innerHTML =
-      '<span class="hatSwatch" style="background:' + h.color + '"></span>' +
+      (h.img ? '<img class="hatImg" src="' + h.img + '" alt="' + h.name + '">'
+             : '<span class="hatSwatch" style="background:' + h.color + '"></span>') +
       '<span class="hatName">' + h.name + '</span>' +
       '<span class="hatPrice">' + (owned ? "Owned" : h.price + " turnips") + '</span>' +
       '<button class="hatBtn' + (worn ? " unequip" : "") + '" data-hat="' + id + '" data-action="' + action + '"' +
@@ -1362,6 +1458,277 @@ window.addEventListener("resize", () => {
 
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="multiplayer.js"></script>
+<script>
+// GIZMO 64 multiplayer. Load after the main game script.
+(() => {
+const PUBLIC_ROOM = "tHe aMazING hoUSE";
+const BROKER = "wss://broker.emqx.io:8084/mqtt";   // free public relay
+const PREFIX = "gizmo64-aranvg/v1/";
+const myId = Math.random().toString(36).slice(2, 10);
+const enc = new TextEncoder(), dec = new TextDecoder();
+
+// ----- Same island for everyone -----
+let seed = 64;
+const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const spot = (min, range) => {
+  const a = rand() * Math.PI * 2, r = min + rand() * range;
+  return [Math.cos(a) * r, Math.sin(a) * r];
+};
+const trunks = scene.children.filter(o => o.isMesh && o.geometry.type === "CylinderGeometry");
+const tops = scene.children.filter(o => o.isMesh && o.geometry.type === "ConeGeometry");
+trunks.forEach((t, i) => {
+  const [x, z] = spot(15, 30);
+  t.position.x = tops[i].position.x = x;
+  t.position.z = tops[i].position.z = z;
+});
+turnips.forEach(t => { const [x, z] = spot(3, 35); t.position.x = x; t.position.z = z; });
+
+// ----- Settings UI -----
+const ui = document.createElement("div");
+ui.innerHTML = `
+  <h3 style="margin-top:18px">Multiplayer</h3>
+  <p id="mpStatus" role="status" style="margin:0 0 10px;font-weight:bold">Connecting...</p>
+  <input id="mpName" placeholder="Room name" maxlength="40" autocomplete="off">
+  <input id="mpPass" type="password" placeholder="Password" maxlength="64" autocomplete="off">
+  <button id="mpJoin">Join room</button>
+  <button id="mpCreate">Create room</button>
+  <button id="mpPublic">Back to public room</button>`;
+ui.querySelectorAll("input,button").forEach(el => {
+  el.style.cssText = "width:100%;margin-bottom:8px;padding:9px;border-radius:8px;border:2px solid #78421e;font:inherit";
+});
+document.getElementById("settingsPanel").appendChild(ui);
+const $ = id => document.getElementById(id);
+
+// ----- Top-left HUD: which room you're in and how many players are with you -----
+const hud = document.createElement("div");
+hud.style.cssText = "font-size:18px;margin-top:8px";
+hud.innerHTML = '<div id="hudRoom"></div><div id="hudPlayers"></div>';
+$("ui").appendChild(hud);
+
+// ----- Rooms -----
+const publicRoom = { name: PUBLIC_ROOM, topic: PREFIX + "public", key: null };
+let room = publicRoom;
+let probe = null;           // a private room being checked
+const others = new Map();   // id -> { mesh, model, target, turn, char, hat, seen }
+let client = null;          // the MQTT connection (stays null if the browser blocks it)
+let lastError = "";
+
+let hudText = "";
+function updateHud() {
+  const online = !!(client && client.connected);
+  const line1 = "ROOM: " + room.name;
+  const line2 = online ? "PLAYERS: " + (others.size + 1) : "OFFLINE (only you)";
+  if (line1 + "|" + line2 === hudText) return;
+  hudText = line1 + "|" + line2;
+  $("hudRoom").textContent = line1;
+  $("hudPlayers").textContent = line2;
+}
+updateHud();
+
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+async function privateRoom(name, pass) {
+  const id = name.toLowerCase();
+  const hash = await crypto.subtle.digest("SHA-256", enc.encode("room:" + id));
+  const topic = PREFIX + Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join("");
+  const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt: enc.encode(PREFIX + id), iterations: 150000, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+  return { name, topic, key };
+}
+
+// Private room messages are encrypted with a key made from the password
+async function send(r, data) {
+  let out = JSON.stringify(data);
+  if (r.key) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const d = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, r.key, enc.encode(out));
+    out = JSON.stringify({ iv: b64(iv), d: b64(d) });
+  }
+  if (client && client.connected) client.publish(r.topic, out);
+}
+
+async function open(r, msg) {
+  if (!r.key) return msg;
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(msg.iv) }, r.key, unb64(msg.d));
+  return JSON.parse(dec.decode(plain));
+}
+
+// h = the hat I'm wearing on the character I'm playing (null for none)
+const sendState = () => send(room, {
+  id: myId, c: currentCharacter, h: equippedHats[currentCharacter] || null,
+  x: +gizmo.position.x.toFixed(2), y: +gizmo.position.y.toFixed(2),
+  z: +gizmo.position.z.toFixed(2), r: +gizmo.rotation.y.toFixed(2)
+});
+
+function removePlayer(id) {
+  const p = others.get(id);
+  if (p) { scene.remove(p.mesh); others.delete(id); }
+}
+
+// Show the hat another player is wearing (and hide Gizmo's beanie if he has a shop hat on).
+// The cloned model keeps the same child order as the original, so we match parts by index.
+function showHat(p, hatId) {
+  const src = CHARACTERS[p.char].model;
+  for (const id in hatMeshes[p.char]) {
+    const i = src.children.indexOf(hatMeshes[p.char][id]);
+    if (i >= 0 && p.model.children[i]) p.model.children[i].visible = (id === hatId);
+  }
+  if (p.char === "gizmo") {
+    for (const part of [hat, rim, bobble, gLetter]) {   // the purple beanie
+      const i = src.children.indexOf(part);
+      if (i >= 0 && p.model.children[i]) p.model.children[i].visible = !hatId;
+    }
+  }
+}
+
+function updatePlayer(m) {
+  if (!m || m.id === myId || typeof m.id !== "string") return;
+  if (m.bye) return removePlayer(m.id);
+  if (![m.x, m.y, m.z, m.r].every(Number.isFinite) || !["gizmo", "packy"].includes(m.c)) return;
+  let p = others.get(m.id);
+  if (p && p.char !== m.c) { removePlayer(m.id); p = null; }
+  if (!p) {
+    if (others.size >= 20) return;
+    const mesh = new THREE.Group();
+    const model = CHARACTERS[m.c].model.clone();
+    model.visible = true;
+    model.position.set(0, 0, 0);     // drop any pose my own model is in (Packy's dive or crouch)
+    model.rotation.set(0, 0, 0);
+    model.scale.set(1, 1, 1);
+    mesh.add(model);
+    mesh.position.set(m.x, m.y, m.z);
+    scene.add(mesh);
+    p = { mesh, model, char: m.c, hat: undefined, target: new THREE.Vector3() };
+    others.set(m.id, p);
+  }
+  const hatId = (typeof m.h === "string" && Object.prototype.hasOwnProperty.call(HATS, m.h)) ? m.h : null;
+  if (p.hat !== hatId) { showHat(p, hatId); p.hat = hatId; }
+  p.target.set(m.x, m.y, m.z);
+  p.turn = m.r;
+  p.seen = Date.now();
+}
+
+function showStatus() {
+  $("mpStatus").textContent = `In ${room.name} (${others.size + 1} online)`;
+  updateHud();
+}
+
+function showOffline() {
+  $("mpStatus").textContent = lastError
+    ? `Can't reach the multiplayer server (${lastError}). An ad blocker, tracking protection or the page you're viewing this in may be blocking it.${client ? " Retrying..." : ""}`
+    : "Offline, reconnecting...";
+  updateHud();
+}
+
+// ----- Connection -----
+try {
+  if (!window.mqtt) throw new Error("the multiplayer library didn't load");
+  client = mqtt.connect(BROKER, { reconnectPeriod: 3000 });
+} catch (e) {
+  client = null;
+  lastError = (e && e.message) || "blocked";
+}
+
+if (client) {
+  client.on("connect", () => { lastError = ""; client.subscribe(room.topic); showStatus(); });
+  // Without an error handler, a blocked connection shows up as "Uncaught Error: NS_ERROR_CONTENT_BLOCKED"
+  client.on("error", err => { lastError = (err && err.message) || "blocked"; showOffline(); });
+  client.on("close", showOffline);
+
+  client.on("message", async (topic, raw) => {
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
+    if (!msg) return;
+    if (msg.probe) {   // someone is checking whether this room is open
+      if (topic === room.topic && msg.probe !== myId) sendState();
+      return;
+    }
+    const check = probe;
+    if (check && topic === check.room.topic) {
+      check.heard = true;
+      try { await open(check.room, msg); check.unlocked = true; } catch (e) {}
+      return;
+    }
+    const r = room;
+    if (topic !== r.topic) return;
+    try {
+      const data = await open(r, msg);
+      if (r === room) updatePlayer(data);
+    } catch (e) {}   // wrong key or junk: ignore
+  });
+} else {
+  showOffline();
+}
+
+async function moveTo(next) {
+  await send(room, { id: myId, bye: true });
+  if (next.topic !== room.topic) {
+    client.unsubscribe(room.topic);
+    client.subscribe(next.topic);
+  }
+  room = next;
+  [...others.keys()].forEach(removePlayer);
+  showStatus();
+  sendState();
+}
+
+let busy = false;
+async function enter(creating) {
+  const name = $("mpName").value.trim(), pass = $("mpPass").value;
+  const say = t => { $("mpStatus").textContent = t; };
+  if (busy) return;
+  if (!name || !pass) return say("Enter a room name and password.");
+  if (!client || !client.connected) return say("Not connected yet. Try again in a moment.");
+  busy = true;
+  say("Checking room...");
+  try {
+    const next = await privateRoom(name, pass);
+    if (next.topic === room.topic) return say("You're already in that room.");
+    const check = probe = { room: next, heard: false, unlocked: false };
+    client.subscribe(next.topic, () => client.publish(next.topic, JSON.stringify({ probe: myId })));
+    await new Promise(done => setTimeout(done, 3000));
+    probe = null;
+    let error = "";
+    if (creating && check.heard) error = "That room name is taken.";
+    if (!creating && !check.heard) error = "No open room has that name.";
+    else if (!creating && !check.unlocked) error = "Wrong password.";
+    if (error) { client.unsubscribe(next.topic); return say(error); }
+    await moveTo(next);
+    $("mpPass").value = "";
+  } finally { busy = false; }
+}
+
+$("mpJoin").onclick = () => enter(false);
+$("mpCreate").onclick = () => enter(true);
+$("mpPublic").onclick = () => {
+  if (!busy && room !== publicRoom && client && client.connected) moveTo(publicRoom);
+};
+window.addEventListener("pagehide", () => { send(room, { id: myId, bye: true }); });
+
+// Send my position 10 times a second, drop players who went quiet, keep the HUD up to date
+setInterval(() => {
+  const online = !!(client && client.connected);
+  if (online) {
+    sendState();
+    others.forEach((p, id) => { if (Date.now() - p.seen > 8000) removePlayer(id); });
+    if (!busy && !settingsOpen) showStatus();
+  }
+  updateHud();
+}, 100);
+
+// Smooth other players' movement
+(function smooth() {
+  requestAnimationFrame(smooth);
+  others.forEach(p => {
+    p.mesh.position.lerp(p.target, 0.25);
+    const d = p.turn - p.mesh.rotation.y;
+    p.mesh.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * 0.25;
+  });
+})();
+})();
+</script>
 </body>
 </html>
