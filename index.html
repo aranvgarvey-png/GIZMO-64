@@ -112,7 +112,8 @@ canvas { touch-action:none; }
 #touchLayer { display:none; }
 body.touch #touchLayer { display:block; }
 body.touch #help { display:none; }
-body.touch #settingsButton { bottom:auto; top:130px; right:20px; }
+body.touch #settingsButton { bottom:auto; top:178px; right:20px; }
+body.touch #createButton { bottom:auto; top:130px; right:20px; }
 #joyZone { position:fixed; left:0; bottom:0; width:45%; height:60%; z-index:8; touch-action:none; }
 #joyBase { position:fixed; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,.22); border:3px solid rgba(255,255,255,.5); z-index:8; pointer-events:none; display:flex; align-items:center; justify-content:center; }
 #joyKnob { width:52px; height:52px; border-radius:50%; background:rgba(255,255,255,.6); border:3px solid rgba(0,0,0,.25); }
@@ -125,7 +126,30 @@ body.touch #settingsButton { bottom:auto; top:130px; right:20px; }
 #btnLong { right:0; bottom:105px; }
 #btnDive { right:90px; bottom:100px; }
 #btnAct { right:45px; bottom:205px; width:90px; border-radius:36px; font-size:16px; background:rgba(194,53,143,.75); }
-@media (max-width:760px) { #title { font-size:24px; top:10px; } #ui { font-size:18px; top:12px; left:12px; } #musicControl { top:10px; right:10px; padding:8px; } body.touch #settingsButton { top:112px; right:10px; } }
+@media (max-width:760px) { #title { font-size:24px; top:10px; } #ui { font-size:18px; top:12px; left:12px; } #musicControl { top:10px; right:10px; padding:8px; } body.touch #settingsButton { top:160px; right:10px; } body.touch #createButton { top:112px; right:10px; } }
+
+/* ===== LEVEL EDITOR ===== */
+#createButton { position:absolute; bottom:72px; right:20px; z-index:10; padding:10px 16px; border:0; border-radius:12px; cursor:pointer; font-size:16px; font-weight:bold; color:#fff; background:rgba(194,53,143,.75); text-shadow:2px 2px #333; }
+#createButton:hover { background:rgba(194,53,143,.95); }
+body.editing #createButton, body.playingCustom #createButton, body.editing #help, body.editing #touchButtons { display:none; }
+#editorPanel { position:fixed; left:50%; transform:translateX(-50%); bottom:10px; z-index:9; display:none; background:rgba(20,20,30,.72); padding:8px; border-radius:14px; max-width:calc(100vw - 12px); color:#fff; font-weight:bold; }
+body.editing #editorPanel { display:block; }
+.edRow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:center; margin:4px 0; }
+.edBtn { padding:7px 10px; border:2px solid rgba(255,255,255,.5); border-radius:9px; background:rgba(255,255,255,.12); color:#fff; font:inherit; font-size:13px; cursor:pointer; }
+.edBtn.active { background:#2f9e44; border-color:#fff; }
+.edBtn.danger { background:rgba(200,50,50,.7); }
+.edColor { width:26px; height:26px; border-radius:50%; border:3px solid rgba(255,255,255,.5); padding:0; cursor:pointer; }
+.edColor.active { border-color:#fff; box-shadow:0 0 0 2px #2f9e44; }
+#edH { min-width:22px; text-align:center; }
+#editBackBtn { position:absolute; top:70px; left:50%; transform:translateX(-50%); z-index:9; display:none; padding:8px 16px; border:0; border-radius:12px; background:rgba(20,20,30,.72); color:#fff; font:bold 15px Arial; cursor:pointer; }
+body.playingCustom #editBackBtn { display:block; }
+#customOverlay { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(20,30,60,.55); }
+#customOverlay.open { display:flex; }
+#customPanel { width:min(440px, calc(100vw - 32px)); background:#fff6d6; border:5px solid #78421e; border-radius:18px; box-shadow:0 8px 0 #4d2a12; padding:22px; color:#4d2a12; text-align:center; }
+#customPanel h2 { margin:0 0 10px; font-size:28px; color:#2f9e44; }
+#customPanel p { margin:0 0 14px; font-size:16px; }
+#customButtons { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+#customButtons .hatBtn { font-size:16px; padding:10px 18px; }
 </style>
 </head>
 <body>
@@ -153,6 +177,7 @@ UP / DOWN ARROWS - Camera Height
   VOLUME <input id="musicVolume" type="range" min="0" max="1" step="0.05" value="0.3">
 </div>
 
+<button id="createButton">CREATE LEVEL</button>
 <button id="settingsButton" aria-haspopup="dialog">SETTINGS</button>
 
 <div id="settingsOverlay">
@@ -196,6 +221,43 @@ UP / DOWN ARROWS - Camera Height
 </div>
 <div id="shopPrompt">Press B to visit Rufus’s Hat Shop</div>
 
+<div id="editorPanel">
+  <div class="edRow" id="edTools">
+    <button class="edBtn" data-tool="p2">Block 2</button>
+    <button class="edBtn active" data-tool="p4">Block 4</button>
+    <button class="edBtn" data-tool="p8">Block 8</button>
+    <button class="edBtn" data-tool="p16">Block 16</button>
+    <button class="edBtn" data-tool="turnip">Turnip</button>
+    <button class="edBtn" data-tool="start">Start</button>
+    <button class="edBtn" data-tool="goal">Goal</button>
+    <button class="edBtn danger" data-tool="erase">Erase</button>
+  </div>
+  <div class="edRow">
+    <span id="edColors"></span>
+    <span>Height</span>
+    <button class="edBtn" id="edDown">-</button><span id="edH">0</span><button class="edBtn" id="edUp">+</button>
+    <span>Zoom</span>
+    <button class="edBtn" id="edZoomOut">-</button><button class="edBtn" id="edZoomIn">+</button>
+  </div>
+  <div class="edRow">
+    <button class="edBtn" id="edPlay">PLAY TEST</button>
+    <button class="edBtn" id="edExport">EXPORT</button>
+    <button class="edBtn" id="edImport">IMPORT</button>
+    <button class="edBtn danger" id="edClear">CLEAR</button>
+    <button class="edBtn" id="edExit">EXIT</button>
+  </div>
+</div>
+<button id="editBackBtn">BACK TO EDITOR</button>
+<div id="customOverlay">
+  <div id="customPanel" role="dialog" aria-modal="true" aria-labelledby="customTitle">
+    <h2 id="customTitle">LEVEL COMPLETE!</h2>
+    <p id="customWinText"></p>
+    <div id="customButtons">
+      <button class="hatBtn" id="customBack">Back to editor</button>
+      <button class="hatBtn unequip" id="customExit">Exit to island</button>
+    </div>
+  </div>
+</div>
 <div id="touchLayer">
   <div id="joyZone"></div>
   <div id="joyBase"><div id="joyKnob"></div></div>
@@ -528,7 +590,7 @@ document.querySelectorAll(".charCard").forEach(card => {
   });
 });
 window.addEventListener("keydown", e => {
-  if(e.code === "Escape" && settingsOpen) { if(shopOpen) closeShop(); else if(portalOpen) closePortalDialog(); else if(rewardOpen) goHomeFromParkour(); else closeSettings(); }
+  if(e.code === "Escape" && settingsOpen) { if(shopOpen) closeShop(); else if(portalOpen) closePortalDialog(); else if(rewardOpen) goHomeFromParkour(); else if(customOpen) customBackToEditor(); else closeSettings(); }
 });
 
 // ===== TURNIPS =====
@@ -1016,6 +1078,7 @@ function walkToScreenPoint(clientX, clientY) {
 
 renderer.domElement.addEventListener("pointerdown", e => {
   if(e.pointerType === "touch") return;      // touch taps are handled in the mobile section
+  if(editorMode) return;                     // the level editor handles its own mouse
   if(e.button !== 0) return;
   if(settingsOpen || sitState) return;
   walkToScreenPoint(e.clientX, e.clientY);
@@ -1035,9 +1098,9 @@ let nearPortal = null;                               // "toClouds", "toIsland" o
 try { cloudsUnlocked = localStorage.getItem("gizmo64-clouds") === "1"; } catch(e) {}
 
 function setSky(level) {
-  const c = level === 2 ? 0xffd1ec : (level === 3 ? 0xffa66b : 0x87ceeb);
+  const c = level === 2 ? 0xffd1ec : (level === 3 ? 0xffa66b : (level === 4 ? 0xbfe3ff : 0x87ceeb));
   scene.background = new THREE.Color(c);
-  scene.fog = new THREE.Fog(c,45,110);
+  scene.fog = level === 4 ? new THREE.Fog(c,120,200) : new THREE.Fog(c,45,110);
 }
 
 // An ordinary wooden chair. The backrest is on the -z side, so whoever sits faces +z.
@@ -1181,6 +1244,10 @@ function updateTurnipHud() {
   let label = "TURNIPS", value = score, max = 35;
   if(currentLevel === 2) { label = "CANDY TURNIPS"; value = cloudScore; max = CLOUD_TURNIP_TOTAL; }
   if(currentLevel === 3) { label = "PARKOUR"; value = parkourReached; max = Math.max(1, parkourPlatforms.length - 1); }
+  if(currentLevel === 4) {
+    if(editorMode) { label = "OBJECTS"; value = levelData.objects.length; max = ED_MAX_OBJECTS; }
+    else { label = "CUSTOM TURNIPS"; value = customCollected; max = customTurnipTotal; }
+  }
   document.getElementById("turnipLabel").textContent = label;
   document.getElementById("score").textContent = value;
   document.getElementById("scoreMax").textContent = max;
@@ -1656,8 +1723,13 @@ renderer.domElement.addEventListener("pointermove", e => {
   if(!t || settingsOpen) return;
   if(!t.dragged && Math.hypot(e.clientX - t.sx, e.clientY - t.sy) > 12) t.dragged = true;
   if(t.dragged) {
-    cameraAngle -= (e.clientX - t.x)*.008;
-    cameraHeight = THREE.MathUtils.clamp(cameraHeight + (e.clientY - t.y)*.03, 2, 10);
+    if(editorMode) {
+      edAngle -= (e.clientX - t.x)*.008;
+      edElev = THREE.MathUtils.clamp(edElev + (e.clientY - t.y)*.004, .3, 1.45);
+    } else {
+      cameraAngle -= (e.clientX - t.x)*.008;
+      cameraHeight = THREE.MathUtils.clamp(cameraHeight + (e.clientY - t.y)*.03, 2, 10);
+    }
   }
   t.x = e.clientX;
   t.y = e.clientY;
@@ -1667,7 +1739,8 @@ function endTouchPointer(e) {
   if(!t) return;
   touchPointers.delete(e.pointerId);
   if(e.type === "pointerup" && !t.dragged && performance.now() - t.t < 350 && !settingsOpen && !sitState) {
-    walkToScreenPoint(e.clientX, e.clientY);
+    if(editorMode) editorClick(e.clientX, e.clientY, 0);
+    else walkToScreenPoint(e.clientX, e.clientY);
   }
 }
 renderer.domElement.addEventListener("pointerup", endTouchPointer);
@@ -1687,6 +1760,482 @@ function updateTouchUI() {
   const pp = document.getElementById("portalPrompt");
   pp.textContent = pp.textContent.replace("Press T to", "Tap SIT to");
 }
+
+// ===== LEVEL EDITOR =====
+const ED_X = -800, ED_Y = 40, ED_Z = 0;          // the editor lives far from everything else
+const ED_HALF = 40;                               // the build area is 80 x 80
+const ED_MAX_OBJECTS = 200;
+const ED_COLORS = ["#ff5f5f", "#ffa64d", "#ffe14d", "#6edc6e", "#5cb8ff", "#b48cff"];
+const ED_SIZES = [2, 4, 8, 16];
+
+let editorMode = false;
+let customPlaying = false;
+let customOpen = false;
+let customWon = false;
+let customCollected = 0;
+let customTurnipTotal = 0;
+let customFallY = 0;
+let customStart = null;
+let customGoal = null;
+let customTurnips = [];
+let customRecs = [];
+let customGroup = new THREE.Group();
+scene.add(customGroup);
+
+let levelData = { objects: [] };    // { t:"p", x, z, h, size, color } | { t:"turnip"|"start"|"goal", x, z, h }
+let edTool = "p4", edColor = ED_COLORS[3], edHeight = 0;
+let edAngle = 0, edElev = .9, edDist = 32;
+const edTarget = new THREE.Vector3(ED_X, ED_Y, ED_Z);
+
+function showMessage(text, ms) {
+  const m = document.getElementById("message");
+  m.textContent = text;
+  setTimeout(() => { if(m.textContent === text) m.textContent = ""; }, ms || 1500);
+}
+
+// ----- Shared geometry and materials (so rebuilding never leaks memory) -----
+const edBoxGeos = {}, edMats = {};
+function edBoxGeo(size) { return edBoxGeos[size] || (edBoxGeos[size] = new THREE.BoxGeometry(size,1,size)); }
+function edMat(color) { return edMats[color] || (edMats[color] = new THREE.MeshBasicMaterial({color})); }
+const startPadGeo = new THREE.CylinderGeometry(.9,.9,.12,20);
+const goalPoleGeo = new THREE.CylinderGeometry(.07,.07,3,8);
+const goalFlagGeo = new THREE.BoxGeometry(1.2,.7,.05);
+const startSign = signMesh("START", 1.8, "#2f9e44", 44);
+const goalSign = signMesh("GOAL", 1.8, "#c9a000", 44);
+
+function makeStartMarker() {
+  const g = new THREE.Group();
+  const pad = new THREE.Mesh(startPadGeo, edMat("#2fa84f"));
+  pad.position.y = .56;
+  g.add(pad);
+  const label = startSign.clone();
+  label.position.y = 2.2;
+  g.add(label);
+  return g;
+}
+function makeGoalMarker() {
+  const g = new THREE.Group();
+  const pad = new THREE.Mesh(startPadGeo, edMat("#ffd23c"));
+  pad.position.y = .56;
+  g.add(pad);
+  const pole = new THREE.Mesh(goalPoleGeo, edMat("#ffffff"));
+  pole.position.y = 2;
+  g.add(pole);
+  const flag = new THREE.Mesh(goalFlagGeo, edMat("#e63946"));
+  flag.position.set(.65, 3, 0);
+  g.add(flag);
+  const label = goalSign.clone();
+  label.position.y = 4.2;
+  g.add(label);
+  return g;
+}
+
+// ----- Saving, loading and sharing -----
+function cleanLevel(data) {
+  if(!data || !Array.isArray(data.objects) || data.objects.length > ED_MAX_OBJECTS) return null;
+  const out = { objects: [] };
+  let sawStart = false, sawGoal = false;
+  const even = v => Number.isInteger(v) && v % 2 === 0 && Math.abs(v) <= ED_HALF;
+  for(const o of data.objects) {
+    if(!o || !even(o.x) || !even(o.z) || !Number.isInteger(o.h) || o.h < 0 || o.h > 30) return null;
+    if(o.t === "p") {
+      if(!ED_SIZES.includes(o.size)) return null;
+      const color = (typeof o.color === "string" && /^#[0-9a-fA-F]{6}$/.test(o.color)) ? o.color : ED_COLORS[3];
+      out.objects.push({t:"p", x:o.x, z:o.z, h:o.h, size:o.size, color});
+    } else if(o.t === "turnip") {
+      out.objects.push({t:"turnip", x:o.x, z:o.z, h:o.h});
+    } else if(o.t === "start" || o.t === "goal") {
+      if(o.t === "start") { if(sawStart) return null; sawStart = true; }
+      if(o.t === "goal") { if(sawGoal) return null; sawGoal = true; }
+      out.objects.push({t:o.t, x:o.x, z:o.z, h:o.h});
+    } else return null;
+  }
+  return out;
+}
+function saveLevel() {
+  try { localStorage.setItem("gizmo64-custom-level", JSON.stringify(levelData)); } catch(e) {}
+}
+function loadLevel() {
+  try {
+    const text = localStorage.getItem("gizmo64-custom-level");
+    const data = text ? cleanLevel(JSON.parse(text)) : null;
+    if(data) levelData = data;
+  } catch(e) {}
+}
+
+// ----- Building the level's objects in the world -----
+function clearCustom() {
+  for(const r of customRecs) {
+    const i = platforms.indexOf(r.rec);
+    if(i >= 0) platforms.splice(i,1);
+    const j = clickSurfaces.indexOf(r.mesh);
+    if(j >= 0) clickSurfaces.splice(j,1);
+  }
+  customRecs = [];
+  customTurnips = [];
+  customStart = null;
+  customGoal = null;
+  scene.remove(customGroup);
+  customGroup = new THREE.Group();
+  scene.add(customGroup);
+}
+
+function rebuildCustom(forPlay) {
+  clearCustom();
+  let lowest = Infinity;
+  levelData.objects.forEach((o, i) => {
+    const wx = ED_X + o.x, wy = ED_Y + o.h, wz = ED_Z + o.z;
+    lowest = Math.min(lowest, wy);
+    let obj;
+    if(o.t === "p") {
+      obj = new THREE.Mesh(edBoxGeo(o.size), edMat(o.color));
+      obj.position.set(wx, wy, wz);
+      if(forPlay) {
+        const rec = {x:wx, y:wy, z:wz, size:o.size, mesh:obj};
+        platforms.push(rec);                // collision, same as every other platform
+        clickSurfaces.push(obj);
+        customRecs.push({rec, mesh:obj});
+      }
+    } else if(o.t === "turnip") {
+      obj = turnipTemplate.clone();
+      obj.position.set(wx, wy + 1.55, wz);
+      obj.userData.baseY = wy + 1.55;
+      if(forPlay) customTurnips.push(obj);
+    } else if(o.t === "start") {
+      obj = makeStartMarker();
+      obj.position.set(wx, wy, wz);
+      customStart = { x:wx, y:wy + 1.05, z:wz };
+    } else {
+      obj = makeGoalMarker();
+      obj.position.set(wx, wy, wz);
+      customGoal = { x:wx, y:wy, z:wz };
+    }
+    obj.userData.objIndex = i;
+    customGroup.add(obj);
+  });
+  customFallY = (isFinite(lowest) ? lowest : ED_Y) - 25;
+}
+
+function commitLevel() {
+  saveLevel();
+  rebuildCustom(false);
+  updateTurnipHud();
+}
+
+// ----- Editor scene helpers: grid and the ghost that previews what you're about to place -----
+const editorGroup = new THREE.Group();
+editorGroup.visible = false;
+scene.add(editorGroup);
+const edGrid = new THREE.GridHelper(ED_HALF*2, ED_HALF, 0x5d6d7e, 0xaebbc9);
+edGrid.position.set(ED_X, ED_Y - .5, ED_Z);
+editorGroup.add(edGrid);
+const ghost = new THREE.Mesh(
+  new THREE.BoxGeometry(1,1,1),
+  new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:.45})
+);
+ghost.visible = false;
+editorGroup.add(ghost);
+
+const edPlane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+const edHit = new THREE.Vector3();
+
+// Where the mouse/finger points at the current build height, snapped to the 2-unit grid
+function editorPoint(clientX, clientY) {
+  pointer.x = (clientX/window.innerWidth)*2 - 1;
+  pointer.y = -(clientY/window.innerHeight)*2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  edPlane.constant = -(ED_Y + edHeight);
+  if(!raycaster.ray.intersectPlane(edPlane, edHit)) return null;
+  const x = Math.round((edHit.x - ED_X)/2)*2, z = Math.round((edHit.z - ED_Z)/2)*2;
+  if(Math.abs(x) > ED_HALF || Math.abs(z) > ED_HALF) return null;
+  return {x, z};
+}
+
+function updateGhost(clientX, clientY) {
+  const pt = editorMode ? editorPoint(clientX, clientY) : null;
+  if(!pt || edTool === "erase") { ghost.visible = false; return; }
+  ghost.visible = true;
+  let size = 1, tall = 2, y = ED_Y + edHeight + 1;
+  if(edTool[0] === "p") {
+    size = Number(edTool.slice(1));
+    tall = 1;
+    y = ED_Y + edHeight;
+    ghost.material.color.set(edColor);
+  } else {
+    ghost.material.color.set(edTool === "turnip" ? 0xffffff : (edTool === "start" ? 0x2fa84f : 0xffd23c));
+  }
+  ghost.scale.set(size, tall, size);
+  ghost.position.set(ED_X + pt.x, y, ED_Z + pt.z);
+}
+
+// ----- Placing and erasing -----
+function eraseAt(clientX, clientY) {
+  pointer.x = (clientX/window.innerWidth)*2 - 1;
+  pointer.y = -(clientY/window.innerHeight)*2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(customGroup.children, true);
+  for(const h of hits) {
+    let o = h.object;
+    while(o && o.userData.objIndex === undefined) o = o.parent;
+    if(o) {
+      levelData.objects.splice(o.userData.objIndex, 1);
+      commitLevel();
+      return;
+    }
+  }
+}
+
+function editorClick(clientX, clientY, button) {
+  if(!editorMode || settingsOpen) return;
+  if(button === 2 || edTool === "erase") { eraseAt(clientX, clientY); return; }
+  const pt = editorPoint(clientX, clientY);
+  if(!pt) return;
+  const h = edHeight;
+  let obj;
+  if(edTool[0] === "p") {
+    obj = {t:"p", x:pt.x, z:pt.z, h, size:Number(edTool.slice(1)), color:edColor};
+    levelData.objects = levelData.objects.filter(o => !(o.t === "p" && o.x === pt.x && o.z === pt.z && o.h === h));
+  } else if(edTool === "turnip") {
+    if(levelData.objects.some(o => o.t === "turnip" && o.x === pt.x && o.z === pt.z && o.h === h)) return;
+    obj = {t:"turnip", x:pt.x, z:pt.z, h};
+  } else {
+    obj = {t:edTool, x:pt.x, z:pt.z, h};                   // start or goal: only one of each
+    levelData.objects = levelData.objects.filter(o => o.t !== edTool);
+  }
+  if(levelData.objects.length >= ED_MAX_OBJECTS) { showMessage("OBJECT LIMIT REACHED", 1500); return; }
+  levelData.objects.push(obj);
+  commitLevel();
+}
+
+// ----- Camera and controls while editing -----
+function updateEditor(dt) {
+  if(!settingsOpen) {
+    if(keys.ArrowLeft) edAngle += 1.8*dt;
+    if(keys.ArrowRight) edAngle -= 1.8*dt;
+    if(keys.ArrowUp) edElev = Math.min(1.45, edElev + 1.0*dt);
+    if(keys.ArrowDown) edElev = Math.max(.3, edElev - 1.0*dt);
+
+    const fwd = new THREE.Vector3(-Math.sin(edAngle), 0, -Math.cos(edAngle));
+    const rgt = new THREE.Vector3(Math.cos(edAngle), 0, -Math.sin(edAngle));
+    const mv = new THREE.Vector3();
+    if(keys.KeyW) mv.add(fwd);
+    if(keys.KeyS) mv.sub(fwd);
+    if(keys.KeyD) mv.add(rgt);
+    if(keys.KeyA) mv.sub(rgt);
+    if(joy.x !== 0 || joy.y !== 0) {
+      mv.addScaledVector(fwd, -joy.y);
+      mv.addScaledVector(rgt, joy.x);
+    }
+    if(mv.lengthSq() > 0) {
+      mv.normalize();
+      edTarget.addScaledVector(mv, 18*dt*(edDist/32));
+    }
+    edTarget.x = THREE.MathUtils.clamp(edTarget.x, ED_X - ED_HALF - 5, ED_X + ED_HALF + 5);
+    edTarget.z = THREE.MathUtils.clamp(edTarget.z, ED_Z - ED_HALF - 5, ED_Z + ED_HALF + 5);
+  }
+  const flat = Math.cos(edElev)*edDist;
+  camera.position.set(
+    edTarget.x + Math.sin(edAngle)*flat,
+    edTarget.y + Math.sin(edElev)*edDist,
+    edTarget.z + Math.cos(edAngle)*flat
+  );
+  camera.lookAt(edTarget);
+}
+
+// Mouse: click to place, right-click to erase, drag to turn the camera, wheel to zoom
+let edMouse = null;
+renderer.domElement.addEventListener("pointerdown", e => {
+  if(!editorMode || e.pointerType !== "mouse") return;
+  if(e.button === 2) { editorClick(e.clientX, e.clientY, 2); return; }
+  if(e.button === 0) edMouse = {sx:e.clientX, sy:e.clientY, x:e.clientX, y:e.clientY, dragged:false};
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  if(!editorMode || e.pointerType !== "mouse") return;
+  if(edMouse) {
+    if(!edMouse.dragged && Math.hypot(e.clientX - edMouse.sx, e.clientY - edMouse.sy) > 6) edMouse.dragged = true;
+    if(edMouse.dragged) {
+      edAngle -= (e.clientX - edMouse.x)*.006;
+      edElev = THREE.MathUtils.clamp(edElev + (e.clientY - edMouse.y)*.004, .3, 1.45);
+      ghost.visible = false;
+    }
+    edMouse.x = e.clientX;
+    edMouse.y = e.clientY;
+  } else {
+    updateGhost(e.clientX, e.clientY);
+  }
+});
+renderer.domElement.addEventListener("pointerup", e => {
+  if(!editorMode || e.pointerType !== "mouse" || !edMouse) return;
+  if(!edMouse.dragged) editorClick(e.clientX, e.clientY, 0);
+  edMouse = null;
+});
+renderer.domElement.addEventListener("wheel", e => {
+  if(!editorMode) return;
+  e.preventDefault();
+  edDist = THREE.MathUtils.clamp(edDist + e.deltaY*.03, 12, 80);
+}, {passive:false});
+renderer.domElement.addEventListener("contextmenu", e => { if(editorMode) e.preventDefault(); });
+
+function setEdHeight(h) {
+  edHeight = THREE.MathUtils.clamp(h, 0, 30);
+  document.getElementById("edH").textContent = edHeight;
+}
+window.addEventListener("keydown", e => {
+  if(!editorMode || settingsOpen || e.repeat) return;
+  if(e.code === "KeyQ") setEdHeight(edHeight - 1);
+  if(e.code === "KeyE") setEdHeight(edHeight + 1);
+});
+
+// ----- Editor panel -----
+const colorBox = document.getElementById("edColors");
+ED_COLORS.forEach(c => {
+  const b = document.createElement("button");
+  b.className = "edColor" + (c === edColor ? " active" : "");
+  b.style.background = c;
+  b.setAttribute("aria-label", "Color " + c);
+  b.addEventListener("click", () => {
+    edColor = c;
+    colorBox.querySelectorAll(".edColor").forEach(x => x.classList.toggle("active", x === b));
+  });
+  colorBox.appendChild(b);
+});
+document.querySelectorAll("#edTools .edBtn").forEach(b => {
+  b.addEventListener("click", () => {
+    edTool = b.dataset.tool;
+    document.querySelectorAll("#edTools .edBtn").forEach(x => x.classList.toggle("active", x === b));
+    ghost.visible = false;
+  });
+});
+document.getElementById("edDown").addEventListener("click", () => setEdHeight(edHeight - 1));
+document.getElementById("edUp").addEventListener("click", () => setEdHeight(edHeight + 1));
+document.getElementById("edZoomIn").addEventListener("click", () => { edDist = Math.max(12, edDist - 6); });
+document.getElementById("edZoomOut").addEventListener("click", () => { edDist = Math.min(80, edDist + 6); });
+
+document.getElementById("edExport").addEventListener("click", () => {
+  const json = JSON.stringify(levelData);
+  if(navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(json).then(
+      () => showMessage("LEVEL CODE COPIED!", 1500),
+      () => window.prompt("Copy this level code:", json)
+    );
+  } else {
+    window.prompt("Copy this level code:", json);
+  }
+});
+document.getElementById("edImport").addEventListener("click", () => {
+  const text = window.prompt("Paste a level code:");
+  if(!text) return;
+  let data = null;
+  try { data = cleanLevel(JSON.parse(text)); } catch(e) {}
+  if(!data) { showMessage("THAT LEVEL CODE ISN\u2019T VALID", 1800); return; }
+  levelData = data;
+  commitLevel();
+  showMessage("LEVEL LOADED!", 1500);
+});
+document.getElementById("edClear").addEventListener("click", () => {
+  if(levelData.objects.length === 0) return;
+  if(window.confirm("Delete everything in this level?")) {
+    levelData = { objects: [] };
+    commitLevel();
+  }
+});
+
+// ----- Entering, playing and leaving -----
+function enterEditor() {
+  if(editorMode || customPlaying || sitState || settingsOpen) return;
+  loadLevel();
+  editorMode = true;
+  currentLevel = 4;
+  clearMoveTarget();
+  velocity.set(0,0,0);
+  verticalVelocity = 0;
+  gizmo.position.set(ED_X, ED_Y + 1.05, ED_Z);
+  gizmo.visible = false;
+  setSky(4);
+  rebuildCustom(false);
+  editorGroup.visible = true;
+  edTarget.set(ED_X, ED_Y, ED_Z);
+  edAngle = 0;
+  edElev = .9;
+  edDist = 32;
+  setEdHeight(0);
+  document.body.classList.add("editing");
+  for(const id of ["shopPrompt", "portalPrompt", "npcBubble"]) document.getElementById(id).style.display = "none";
+  updateTurnipHud();
+  showMessage("LEVEL EDITOR", 1500);
+}
+
+function playCustom() {
+  if(!editorMode) return;
+  if(!customStart) { showMessage("PLACE A START FIRST", 1800); return; }
+  editorMode = false;
+  customPlaying = true;
+  customWon = false;
+  customCollected = 0;
+  rebuildCustom(true);
+  customTurnipTotal = customTurnips.length;
+  editorGroup.visible = false;
+  gizmo.visible = true;
+  document.body.classList.remove("editing");
+  document.body.classList.add("playingCustom");
+  teleportTo(4, "PLAY TEST!", customStart);
+}
+
+function backToEditor() {
+  customPlaying = false;
+  editorMode = true;
+  currentLevel = 4;
+  clearMoveTarget();
+  velocity.set(0,0,0);
+  verticalVelocity = 0;
+  gizmo.visible = false;
+  rebuildCustom(false);
+  editorGroup.visible = true;
+  document.body.classList.remove("playingCustom");
+  document.body.classList.add("editing");
+  updateTurnipHud();
+}
+
+function exitToIsland() {
+  editorMode = false;
+  customPlaying = false;
+  clearCustom();
+  editorGroup.visible = false;
+  gizmo.visible = true;
+  document.body.classList.remove("editing", "playingCustom");
+  teleportTo(1, "BACK ON THE ISLAND!", {x:0, y:0, z:0});
+}
+
+// ----- Beating your own level -----
+const customOverlay = document.getElementById("customOverlay");
+
+function winCustom() {
+  customWon = true;
+  playUnlockSound();
+  flashScreen();
+  document.getElementById("customWinText").textContent = customTurnipTotal > 0
+    ? "You reached the goal and collected " + customCollected + " of " + customTurnipTotal + " turnips."
+    : "You reached the goal!";
+  settingsOpen = true;            // pauses the game controls
+  customOpen = true;
+  for(const k in keys) keys[k] = false;
+  customOverlay.classList.add("open");
+  document.getElementById("customBack").focus();
+}
+function closeCustomDialog() {
+  settingsOpen = false;
+  customOpen = false;
+  customOverlay.classList.remove("open");
+  if(document.activeElement) document.activeElement.blur();
+}
+function customBackToEditor() { closeCustomDialog(); backToEditor(); }
+
+document.getElementById("customBack").addEventListener("click", customBackToEditor);
+document.getElementById("customExit").addEventListener("click", () => { closeCustomDialog(); exitToIsland(); });
+document.getElementById("editBackBtn").addEventListener("click", () => { if(customPlaying && !settingsOpen) backToEditor(); });
+document.getElementById("edPlay").addEventListener("click", playCustom);
+document.getElementById("edExit").addEventListener("click", exitToIsland);
+document.getElementById("createButton").addEventListener("click", enterEditor);
 
 // ===== CAMERA SETTINGS =====
 let cameraAngle = 0;
@@ -1903,7 +2452,7 @@ function land() {
 }
 
 window.addEventListener("keydown", e => {
-  if(settingsOpen || e.repeat || sitState) return;
+  if(settingsOpen || e.repeat || sitState || editorMode) return;
   if(e.code === "Space") {
     if(currentCharacter === "packy" && keys.KeyC && verticalVelocity === 0) longJump();
     else doJump();
@@ -2002,6 +2551,13 @@ function animate() {
 
   const dt = Math.min(clock.getDelta(),.04);
   const frame = dt*60;
+
+  // The level editor has its own camera and skips the game physics
+  if(editorMode) {
+    updateEditor(dt);
+    renderer.render(scene,camera);
+    return;
+  }
 
   // Camera arrow controls
   if(keys.ArrowLeft) cameraAngle += CAMERA_SPEED*frame;
@@ -2225,6 +2781,29 @@ function animate() {
       const message = document.getElementById("message");
       message.textContent = cloudScore===CLOUD_TURNIP_TOTAL ? "ALL CANDY TURNIPS COLLECTED!" : "SWEET! +1 TURNIP";
       setTimeout(() => { message.textContent = ""; },1200);
+    }
+  }
+
+  // Custom level (play test from the editor)
+  if(currentLevel === 4 && customPlaying && !settingsOpen) {
+    for(let i=customTurnips.length-1;i>=0;i--) {
+      const t = customTurnips[i];
+      t.rotation.y += dt*2;
+      t.position.y = t.userData.baseY + Math.sin(performance.now()*.003+i)*.12;
+      if(gizmo.position.distanceTo(t.position) < 1.3) {
+        customGroup.remove(t);
+        customTurnips.splice(i,1);
+        customCollected++;
+        updateTurnipHud();
+        showMessage("NICE! +1 TURNIP", 1000);
+      }
+    }
+    if(gizmo.position.y < customFallY) {
+      teleportTo(4, "FELL! TRY AGAIN", customStart);
+    } else if(customGoal && !customWon &&
+              Math.hypot(gizmo.position.x - customGoal.x, gizmo.position.z - customGoal.z) < 1.8 &&
+              Math.abs(gizmo.position.y - (customGoal.y + 1.05)) < 2.5) {
+      winCustom();
     }
   }
 
