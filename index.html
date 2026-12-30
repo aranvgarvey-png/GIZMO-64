@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>GIZMO 64</title>
 <meta name="claude:search" content="A small 3D platformer in the style of Nintendo 64 games. You play Gizmo, a duck in a purple beanie, or switch in the settings menu to Packy, a blue pig who can long jump and dive, while collecting 35 turnips on a grassy island. Move with WASD or by clicking anywhere on the ground, jump and double jump onto platforms, and toggle chiptune background music.">
 <style>
@@ -93,6 +93,39 @@ canvas { cursor:pointer; }
 #portalButtons { display:flex; gap:10px; justify-content:center; }
 #portalButtons .hatBtn { font-size:16px; padding:10px 18px; }
 #portalPrompt { position:absolute; bottom:90px; width:100%; text-align:center; color:#fff; font-size:22px; font-weight:bold; text-shadow:3px 3px #333; pointer-events:none; display:none; z-index:5; }
+
+/* ===== EXTREME PARKOUR ===== */
+#npcBubble { position:absolute; bottom:150px; left:50%; transform:translateX(-50%); width:min(520px, calc(100vw - 40px)); background:#fff; color:#222; border:4px solid #222; border-radius:16px; padding:14px 18px; font-size:18px; font-weight:bold; line-height:1.35; text-align:center; display:none; z-index:6; pointer-events:none; }
+#npcBubble::after { content:""; position:absolute; left:50%; bottom:-18px; margin-left:-14px; border:14px solid transparent; border-top-color:#222; border-bottom:0; }
+#rewardOverlay { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(20,30,60,.55); }
+#rewardOverlay.open { display:flex; }
+#rewardPanel { width:min(460px, calc(100vw - 32px)); background:#fff6d6; border:5px solid #78421e; border-radius:18px; box-shadow:0 8px 0 #4d2a12; padding:22px; color:#4d2a12; text-align:center; }
+#rewardPanel h2 { margin:0 0 6px; font-size:28px; color:#5b35c9; }
+#rewardPanel p { margin:0 0 14px; font-size:16px; line-height:1.4; }
+#rewardImg { width:130px; height:130px; object-fit:contain; margin:0 auto 6px; display:block; }
+#rewardButtons { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+#rewardButtons .hatBtn { font-size:16px; padding:10px 18px; }
+
+/* ===== MOBILE / TOUCH ===== */
+body { -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; }
+canvas { touch-action:none; }
+#touchLayer { display:none; }
+body.touch #touchLayer { display:block; }
+body.touch #help { display:none; }
+body.touch #settingsButton { bottom:auto; top:130px; right:20px; }
+#joyZone { position:fixed; left:0; bottom:0; width:45%; height:60%; z-index:8; touch-action:none; }
+#joyBase { position:fixed; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,.22); border:3px solid rgba(255,255,255,.5); z-index:8; pointer-events:none; display:flex; align-items:center; justify-content:center; }
+#joyKnob { width:52px; height:52px; border-radius:50%; background:rgba(255,255,255,.6); border:3px solid rgba(0,0,0,.25); }
+#touchButtons { position:fixed; right:16px; bottom:16px; width:200px; height:300px; z-index:8; pointer-events:none; }
+.tbtn { position:absolute; width:72px; height:72px; border-radius:50%; border:3px solid rgba(255,255,255,.75); background:rgba(0,0,0,.38); color:#fff; font:bold 14px Arial; line-height:1.1; display:flex; align-items:center; justify-content:center; text-align:center; touch-action:none; pointer-events:auto; padding:0; }
+.tbtn.active { background:rgba(47,158,68,.7); }
+.tbtn:active { background:rgba(255,255,255,.35); }
+#btnJump { right:0; bottom:0; width:90px; height:90px; font-size:17px; }
+#btnRun { right:105px; bottom:0; }
+#btnLong { right:0; bottom:105px; }
+#btnDive { right:90px; bottom:100px; }
+#btnAct { right:45px; bottom:205px; width:90px; border-radius:36px; font-size:16px; background:rgba(194,53,143,.75); }
+@media (max-width:760px) { #title { font-size:24px; top:10px; } #ui { font-size:18px; top:12px; left:12px; } #musicControl { top:10px; right:10px; padding:8px; } body.touch #settingsButton { top:112px; right:10px; } }
 </style>
 </head>
 <body>
@@ -108,6 +141,7 @@ C + SPACE - Long Jump (Packy)<br>
 E in the air - Dive (Packy)<br>
 B near the shop - Hat Shop<br>
 T at a chair - Sit and spin away<br>
+Orange house door - Extreme Parkour<br>
 LEFT / RIGHT ARROWS - Rotate Camera<br>
 UP / DOWN ARROWS - Camera Height
 </div>
@@ -162,6 +196,29 @@ UP / DOWN ARROWS - Camera Height
 </div>
 <div id="shopPrompt">Press B to visit Rufus’s Hat Shop</div>
 
+<div id="touchLayer">
+  <div id="joyZone"></div>
+  <div id="joyBase"><div id="joyKnob"></div></div>
+  <div id="touchButtons">
+    <button class="tbtn" id="btnJump">JUMP</button>
+    <button class="tbtn" id="btnRun">RUN</button>
+    <button class="tbtn" id="btnLong">LONG<br>JUMP</button>
+    <button class="tbtn" id="btnDive">DIVE</button>
+    <button class="tbtn" id="btnAct">SHOP</button>
+  </div>
+</div>
+<div id="npcBubble">hey nerd this is the house extreme parkour once you go in you will have to beat a random parkour course and if you do beat it you get a rare hat!</div>
+<div id="rewardOverlay">
+  <div id="rewardPanel" role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
+    <h2 id="rewardTitle">PARKOUR COMPLETE!</h2>
+    <img id="rewardImg" alt="Rare Wizard Hat">
+    <p id="rewardText"></p>
+    <div id="rewardButtons">
+      <button class="hatBtn" id="rewardWear">Wear it and go home</button>
+      <button class="hatBtn unequip" id="rewardHome">Back to the island</button>
+    </div>
+  </div>
+</div>
 <div id="flash"></div>
 <div id="portalOverlay">
   <div id="portalPanel" role="dialog" aria-modal="true" aria-labelledby="portalTitle">
@@ -471,7 +528,7 @@ document.querySelectorAll(".charCard").forEach(card => {
   });
 });
 window.addEventListener("keydown", e => {
-  if(e.code === "Escape" && settingsOpen) { if(shopOpen) closeShop(); else if(portalOpen) closePortalDialog(); else closeSettings(); }
+  if(e.code === "Escape" && settingsOpen) { if(shopOpen) closeShop(); else if(portalOpen) closePortalDialog(); else if(rewardOpen) goHomeFromParkour(); else closeSettings(); }
 });
 
 // ===== TURNIPS =====
@@ -571,6 +628,18 @@ const HATS = {
       addMesh(g, new THREE.ConeGeometry(.1,.26,6), lam(0xffcc00), Math.sin(a)*.48,.31,Math.cos(a)*.48);
     }
     addMesh(g, new THREE.SphereGeometry(.07,8,6), lam(0xe63946), 0,-.02,-.5);
+  }},
+  // Rare: only won by beating the Extreme Parkour
+  wizard: { name:"Rare Wizard Hat", price:0, rare:true, color:"#5b35c9", build(g) {
+    addMesh(g, new THREE.CylinderGeometry(.82,.82,.05,24), lam(0x4b2a9a), 0,-.2,0);
+    addMesh(g, new THREE.ConeGeometry(.5,1.2,16), lam(0x5b35c9), 0,.4,0);
+    const tip = addMesh(g, new THREE.ConeGeometry(.2,.5,10), lam(0x5b35c9), .12,1.12,0);
+    tip.rotation.z = -.5;
+    const band = addMesh(g, new THREE.TorusGeometry(.47,.05,6,20), lam(0xffd23c), 0,-.17,0);
+    band.rotation.x = Math.PI/2;
+    for(const [sx,sy,sz] of [[0,.15,-.36],[.15,.4,-.26],[-.1,.58,-.19]]) {
+      addMesh(g, new THREE.SphereGeometry(.07,8,6), lam(0xffe34b), sx,sy,sz);
+    }
   }}
 };
 
@@ -686,7 +755,7 @@ sphere(rufus,.3,.35,-.1,.18,.12,.3,orange);
 
 // Spinning hats on display
 const shopDisplay = [];
-Object.keys(HATS).forEach((id,i) => {
+Object.keys(HATS).filter(id => !HATS[id].rare).forEach((id,i) => {
   const g = new THREE.Group();
   HATS[id].build(g);
   g.scale.setScalar(.55);
@@ -845,13 +914,14 @@ function renderShop() {
     let action = "buy", label = "BUY", disabled = wallet < h.price;
     if(owned && !worn) { action = "wear"; label = "WEAR"; disabled = false; }
     if(worn) { action = "off"; label = "TAKE OFF"; disabled = false; }
+    if(h.rare && !owned) { action = "locked"; label = "LOCKED"; disabled = true; }
     const card = document.createElement("div");
     card.className = "hatCard" + (worn ? " worn" : "");
     card.innerHTML =
       (h.img ? '<img class="hatImg" src="' + h.img + '" alt="' + h.name + '">'
              : '<span class="hatSwatch" style="background:' + h.color + '"></span>') +
       '<span class="hatName">' + h.name + '</span>' +
-      '<span class="hatPrice">' + (owned ? "Owned" : h.price + " turnips") + '</span>' +
+      '<span class="hatPrice">' + (owned ? "Owned" : (h.rare ? "Rare: beat the Extreme Parkour" : h.price + " turnips")) + '</span>' +
       '<button class="hatBtn' + (worn ? " unequip" : "") + '" data-hat="' + id + '" data-action="' + action + '"' +
       (disabled ? " disabled" : "") + '>' + label + '</button>';
     hatList.appendChild(card);
@@ -888,7 +958,7 @@ hatList.addEventListener("click", e => {
   if(!btn || btn.disabled) return;
   const id = btn.dataset.hat;
   const action = btn.dataset.action;
-  if(action === "buy" && wallet >= HATS[id].price) {
+  if(action === "buy" && !HATS[id].rare && wallet >= HATS[id].price) {
     wallet -= HATS[id].price;
     ownedHats.push(id);
     equippedHats[shopTarget] = id;
@@ -928,12 +998,10 @@ function clearMoveTarget() {
   marker.visible = false;
 }
 
-renderer.domElement.addEventListener("pointerdown", e => {
-  if(e.button !== 0) return;
-  if(settingsOpen || sitState) return;
-
-  pointer.x = (e.clientX/window.innerWidth)*2 - 1;
-  pointer.y = -(e.clientY/window.innerHeight)*2 + 1;
+// Raycast a screen point onto the ground or a platform and walk there
+function walkToScreenPoint(clientX, clientY) {
+  pointer.x = (clientX/window.innerWidth)*2 - 1;
+  pointer.y = -(clientY/window.innerHeight)*2 + 1;
 
   raycaster.setFromCamera(pointer, camera);
   const hits = raycaster.intersectObjects(clickSurfaces);
@@ -944,6 +1012,13 @@ renderer.domElement.addEventListener("pointerdown", e => {
     marker.position.set(pt.x, pt.y+.05, pt.z);
     marker.visible = true;
   }
+}
+
+renderer.domElement.addEventListener("pointerdown", e => {
+  if(e.pointerType === "touch") return;      // touch taps are handled in the mobile section
+  if(e.button !== 0) return;
+  if(settingsOpen || sitState) return;
+  walkToScreenPoint(e.clientX, e.clientY);
 });
 
 // ===== LEVELS: PORTALS + COTTON CANDY CLOUDS =====
@@ -960,7 +1035,7 @@ let nearPortal = null;                               // "toClouds", "toIsland" o
 try { cloudsUnlocked = localStorage.getItem("gizmo64-clouds") === "1"; } catch(e) {}
 
 function setSky(level) {
-  const c = level === 2 ? 0xffd1ec : 0x87ceeb;
+  const c = level === 2 ? 0xffd1ec : (level === 3 ? 0xffa66b : 0x87ceeb);
   scene.background = new THREE.Color(c);
   scene.fog = new THREE.Fog(c,45,110);
 }
@@ -1103,10 +1178,12 @@ addCloudTurnip(finale.x+2.5, finale.y+1.55, finale.z);
 
 // ----- HUD, sounds, teleporting -----
 function updateTurnipHud() {
-  const clouds = currentLevel === 2;
-  document.getElementById("turnipLabel").textContent = clouds ? "CANDY TURNIPS" : "TURNIPS";
-  document.getElementById("score").textContent = clouds ? cloudScore : score;
-  document.getElementById("scoreMax").textContent = clouds ? CLOUD_TURNIP_TOTAL : 35;
+  let label = "TURNIPS", value = score, max = 35;
+  if(currentLevel === 2) { label = "CANDY TURNIPS"; value = cloudScore; max = CLOUD_TURNIP_TOTAL; }
+  if(currentLevel === 3) { label = "PARKOUR"; value = parkourReached; max = Math.max(1, parkourPlatforms.length - 1); }
+  document.getElementById("turnipLabel").textContent = label;
+  document.getElementById("score").textContent = value;
+  document.getElementById("scoreMax").textContent = max;
 }
 
 function playUnlockSound() {
@@ -1121,7 +1198,7 @@ function playTeleportSound() {
   playWhoosh(0, .45, .1);
 }
 
-function teleportTo(level, text) {
+function teleportTo(level, text, spot) {
   currentLevel = level;
   clearMoveTarget();
   velocity.set(0,0,0);
@@ -1131,7 +1208,9 @@ function teleportTo(level, text) {
   diveState = 0;
   slideTimer = 0;
 
-  if(level === 2) gizmo.position.set(CLOUD_X, CLOUD_Y+1.05, CLOUD_Z-1.5);
+  if(spot) gizmo.position.set(spot.x, spot.y, spot.z);
+  else if(level === 2) gizmo.position.set(CLOUD_X, CLOUD_Y+1.05, CLOUD_Z-1.5);
+  else if(level === 3) gizmo.position.set(parkourStart.x, parkourStart.y, parkourStart.z);
   else gizmo.position.set(PORTAL_X, 0, PORTAL_Z+3.5);
 
   setSky(level);
@@ -1179,7 +1258,8 @@ function playSpinSound() {
 }
 
 function startSitting(dest) {
-  const chair = dest === "toClouds" ? chairToClouds : chairToIsland;
+  const chair = dest === "toClouds" ? chairToClouds : (dest === "toHouse" ? parkourChair : chairToIsland);
+  if(!chair) return;
   clearMoveTarget();
   velocity.set(0,0,0);
   verticalVelocity = 0;
@@ -1213,7 +1293,8 @@ function updateSitting(dt, frame) {
     c.rotation.y = 0;
     c.position.y = s.baseY;
     flashScreen();
-    teleportTo(s.dest === "toClouds" ? 2 : 1);
+    if(s.dest === "toHouse") teleportTo(1, "BACK ON THE ISLAND!", HOUSE_EXIT);
+    else teleportTo(s.dest === "toClouds" ? 2 : 1);
   }
 }
 
@@ -1258,6 +1339,220 @@ function unlockClouds() {
   setTimeout(() => { if(!settingsOpen && currentLevel === 1) openPortalDialog(); }, 1400);
 }
 
+// ===== EXTREME PARKOUR HOUSE =====
+const HOUSE_X = SHOP_X - 7, HOUSE_Z = SHOP_Z;            // beside Rufus's shop, to its left
+const PK_X = -400, PK_Y = 40, PK_Z = 0;                 // courses are built far from the island
+const HOUSE_EXIT = { x: HOUSE_X, y: 0, z: HOUSE_Z + 5 };  // where you land when you leave
+
+function signMesh(text, width, bg, px) {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 96;
+  const g = c.getContext("2d");
+  g.fillStyle = bg;
+  g.fillRect(0,0,512,96);
+  g.fillStyle = "#ffffff";
+  g.font = "bold " + px + "px Arial";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text,256,50);
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(width, width*96/512),
+    new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)})
+  );
+}
+
+// ----- The small orange house -----
+const house = new THREE.Group();
+house.position.set(HOUSE_X, 0, HOUSE_Z);
+scene.add(house);
+
+function houseBox(w,h,d,x,y,z,color) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), new THREE.MeshBasicMaterial({color}));
+  m.position.set(x,y,z);
+  house.add(m);
+  return m;
+}
+houseBox(5,3,4, 0,1.5,0, 0xff9a3c);              // walls
+const roof = new THREE.Mesh(new THREE.ConeGeometry(3.6,1.8,4), new THREE.MeshBasicMaterial({color:0xc2571a}));
+roof.rotation.y = Math.PI/4;
+roof.position.set(0,3.9,0);
+house.add(roof);
+houseBox(1.3,2.2,.1, 0,1.1,2.03, 0x6b3e1c);      // door
+const knob = new THREE.Mesh(new THREE.SphereGeometry(.08,8,6), new THREE.MeshBasicMaterial({color:0xffd23c}));
+knob.position.set(.4,1.1,2.1);
+house.add(knob);
+houseBox(.9,.9,.1, -1.6,1.8,2.03, 0xbfe9ff);     // windows
+houseBox(.9,.9,.1,  1.6,1.8,2.03, 0xbfe9ff);
+const houseSign = signMesh("EXTREME PARKOUR", 3.4, "#6b3e1c", 40);
+houseSign.position.set(0,2.65,2.07);
+house.add(houseSign);
+
+// ----- The brown duck with black sunglasses -----
+const npc = new THREE.Group();
+npc.position.set(HOUSE_X-4, 0, HOUSE_Z+2.2);
+npc.rotation.y = Math.PI;                         // models face -z, so turn him toward the island
+scene.add(npc);
+
+const npcBrown = new THREE.MeshLambertMaterial({color:0x8b5a2b});
+const npcWing = new THREE.MeshLambertMaterial({color:0x6e4520});
+sphere(npc,0,1,0,.65,.65,.8,npcBrown);            // body
+sphere(npc,0,2,-.3,.55,.55,.55,npcBrown);         // head
+sphere(npc,-.22,2.1,-.8,.2,.13,.07,black);        // sunglasses
+sphere(npc,.22,2.1,-.8,.2,.13,.07,black);
+const glassesBridge = new THREE.Mesh(new THREE.BoxGeometry(.24,.05,.05), black);
+glassesBridge.position.set(0,2.12,-.82);
+npc.add(glassesBridge);
+for(const side of [-1,1]) {
+  const temple = new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.5), black);
+  temple.position.set(side*.42,2.12,-.58);
+  npc.add(temple);
+}
+const npcBeak = new THREE.Mesh(new THREE.ConeGeometry(.22,.45,5), orange);
+npcBeak.rotation.x = Math.PI/2;
+npcBeak.position.set(0,1.95,-.95);
+npc.add(npcBeak);
+sphere(npc,-.65,1.15,0,.2,.4,.4,npcWing);
+sphere(npc,.65,1.15,0,.2,.4,.4,npcWing);
+sphere(npc,-.3,.35,-.1,.18,.12,.3,orange);
+sphere(npc,.3,.35,-.1,.18,.12,.3,orange);
+
+// ----- Random parkour courses -----
+let parkourGroup = new THREE.Group();
+scene.add(parkourGroup);
+let parkourPlatforms = [];              // { rec, mesh, x, y, z, size }
+let parkourReached = 0;
+let parkourWon = false;
+let parkourFallY = 0;
+let parkourStart = { x:PK_X, y:PK_Y+1.05, z:PK_Z-.5 };
+let exitPos = null;
+let parkourChair = null;
+let rewardOpen = false;
+
+function clearParkour() {
+  for(const pp of parkourPlatforms) {
+    const i = platforms.indexOf(pp.rec);
+    if(i >= 0) platforms.splice(i,1);
+    const j = clickSurfaces.indexOf(pp.mesh);
+    if(j >= 0) clickSurfaces.splice(j,1);
+  }
+  parkourPlatforms = [];
+  scene.remove(parkourGroup);
+  parkourGroup = new THREE.Group();
+  scene.add(parkourGroup);
+}
+
+function addParkourPlatform(x,y,z,size,color) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size,1,size), new THREE.MeshBasicMaterial({color}));
+  mesh.position.set(x,y,z);
+  parkourGroup.add(mesh);
+  const rec = {x, y, z, size, mesh};
+  platforms.push(rec);                  // same collision as every other platform
+  clickSurfaces.push(mesh);
+  parkourPlatforms.push({rec, mesh, x, y, z, size});
+}
+
+function buildExitChair(x,y,z) {
+  parkourChair = buildChair();                      // the same ordinary wooden chair
+  parkourChair.position.set(x, y+.5, z);
+  parkourGroup.add(parkourChair);
+  exitPos = { x, y:y+1.05, z };
+}
+
+function generateParkour() {
+  clearParkour();
+  const count = 13 + Math.floor(Math.random()*5);        // 13 to 17 jumps
+  const heights = [-2,-1,-.5,0,0,.5,1,1,1.5,2];
+  let x = PK_X, y = PK_Y, z = PK_Z, heading = 0, size = 8, lowest = y;
+
+  addParkourPlatform(x,y,z,size,0xff9a3c);                // start platform
+  parkourStart = { x, y:y+1.05, z:z-.5 };
+  buildExitChair(x, y, z+3);
+
+  for(let i=1;i<=count;i++) {
+    const t = i/count, last = i === count;
+    const nextSize = last ? 6 : Math.max(2.2, 4.6 - t*2.0 + (Math.random()-.5)*.8);   // platforms shrink
+    heading = THREE.MathUtils.clamp(heading + (Math.random()-.5)*1.1, -1.1, 1.1);    // path wanders
+    const dy = last ? 1 : heights[Math.floor(Math.random()*heights.length)];
+    const maxGap = 2.6 + t*1.8 - Math.max(0,dy)*.6;                                  // gaps grow, climbs get shorter gaps
+    const gap = 1.6 + Math.random()*Math.max(.4, maxGap-1.6);
+    const dirx = Math.sin(heading), dirz = -Math.cos(heading);
+    const edge = s => (s/2)/Math.max(Math.abs(dirx), Math.abs(dirz));
+    const d = edge(size) + edge(nextSize) + gap;
+    x += dirx*d;
+    z += dirz*d;
+    y += dy;
+    size = nextSize;
+    lowest = Math.min(lowest, y);
+    const color = last ? 0xffd23c : new THREE.Color().setHSL(Math.random(), .75, .6).getHex();
+    addParkourPlatform(x,y,z,size,color);
+  }
+
+  // Goal flag on the gold platform
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,3,8), new THREE.MeshBasicMaterial({color:0xffffff}));
+  pole.position.set(x, y+2, z);
+  parkourGroup.add(pole);
+  const flag = new THREE.Mesh(new THREE.BoxGeometry(1.2,.7,.05), new THREE.MeshBasicMaterial({color:0xe63946}));
+  flag.position.set(x+.65, y+3, z);
+  parkourGroup.add(flag);
+
+  parkourFallY = lowest - 22;
+  parkourReached = 0;
+  parkourWon = false;
+}
+
+function enterParkour() {
+  generateParkour();
+  teleportTo(3, "EXTREME PARKOUR! REACH THE GOLD PLATFORM");
+}
+
+function leaveParkour() {
+  teleportTo(1, "BACK ON THE ISLAND!", HOUSE_EXIT);
+}
+
+// ----- Reward for beating a course -----
+const rewardOverlay = document.getElementById("rewardOverlay");
+
+function winParkour() {
+  parkourWon = true;
+  playUnlockSound();
+  flashScreen();
+  const isNew = !ownedHats.includes("wizard");
+  if(isNew) ownedHats.push("wizard");
+  else wallet += 5;
+  saveHats();
+  updateWalletDisplay();
+
+  document.getElementById("rewardText").textContent = isNew
+    ? "You won the Rare Wizard Hat! You can also change hats any time from Rufus\u2019s shop."
+    : "You already own the Rare Wizard Hat, so here are 5 bonus turnips instead.";
+  const img = document.getElementById("rewardImg");
+  if(HATS.wizard.img) { img.src = HATS.wizard.img; img.style.display = "block"; }
+  else img.style.display = "none";
+
+  settingsOpen = true;            // pauses the game controls
+  rewardOpen = true;
+  for(const k in keys) keys[k] = false;
+  rewardOverlay.classList.add("open");
+  document.getElementById("rewardHome").focus();
+}
+
+function goHomeFromParkour() {
+  rewardOpen = false;
+  settingsOpen = false;
+  rewardOverlay.classList.remove("open");
+  if(document.activeElement) document.activeElement.blur();
+  teleportTo(1, "WELCOME BACK!", HOUSE_EXIT);
+}
+
+document.getElementById("rewardHome").addEventListener("click", goHomeFromParkour);
+document.getElementById("rewardWear").addEventListener("click", () => {
+  equippedHats[currentCharacter] = "wizard";
+  saveHats();
+  applyHats();
+  goHomeFromParkour();
+});
+
 // ===== KEYBOARD CONTROLS =====
 const keys = {};
 
@@ -1267,6 +1562,131 @@ window.addEventListener("keydown", e => {
   if(e.code === "Space") e.preventDefault();
 });
 window.addEventListener("keyup", e => { keys[e.code] = false; });
+
+// ===== MOBILE / TOUCH SUPPORT =====
+// Left thumb: floating joystick. Right thumb: buttons. Drag anywhere else to turn the camera, tap to walk.
+const isTouch = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
+const joy = {x:0, y:0};
+let runOn = false;
+
+if(isTouch) {
+  document.body.classList.add("touch");
+  document.getElementById("shopPrompt").textContent = "Tap SHOP to visit Rufus\u2019s Hat Shop";
+  window.addEventListener("touchend", () => { getSfx(); }, {passive:true});   // lets sound start on phones
+  window.addEventListener("contextmenu", e => e.preventDefault());
+}
+
+const touchLayer = document.getElementById("touchLayer");
+const joyZone = document.getElementById("joyZone");
+const joyBase = document.getElementById("joyBase");
+const joyKnob = document.getElementById("joyKnob");
+const JOY_RADIUS = 55;
+let joyPointer = null, joyOriginX = 0, joyOriginY = 0;
+
+function resetJoyBase() {
+  joyBase.style.left = "40px";
+  joyBase.style.top = (window.innerHeight - 170) + "px";
+  joyKnob.style.transform = "translate(0px,0px)";
+}
+resetJoyBase();
+window.addEventListener("resize", () => { if(joyPointer === null) resetJoyBase(); });
+
+joyZone.addEventListener("pointerdown", e => {
+  if(joyPointer !== null) return;
+  joyPointer = e.pointerId;
+  joyZone.setPointerCapture(e.pointerId);
+  joyOriginX = e.clientX;
+  joyOriginY = e.clientY;
+  joyBase.style.left = (joyOriginX - 60) + "px";
+  joyBase.style.top = (joyOriginY - 60) + "px";
+});
+joyZone.addEventListener("pointermove", e => {
+  if(e.pointerId !== joyPointer) return;
+  let dx = e.clientX - joyOriginX, dy = e.clientY - joyOriginY;
+  const len = Math.hypot(dx, dy);
+  if(len > JOY_RADIUS) { dx = dx/len*JOY_RADIUS; dy = dy/len*JOY_RADIUS; }
+  joyKnob.style.transform = "translate(" + dx + "px," + dy + "px)";
+  if(Math.min(len, JOY_RADIUS)/JOY_RADIUS < .15) { joy.x = 0; joy.y = 0; }
+  else { joy.x = dx/JOY_RADIUS; joy.y = dy/JOY_RADIUS; }
+});
+function endJoy(e) {
+  if(e.pointerId !== joyPointer) return;
+  joyPointer = null;
+  joy.x = 0;
+  joy.y = 0;
+  resetJoyBase();
+}
+joyZone.addEventListener("pointerup", endJoy);
+joyZone.addEventListener("pointercancel", endJoy);
+
+// Buttons press the same keys the keyboard does, so every move works the same way
+function pressKey(code) { window.dispatchEvent(new KeyboardEvent("keydown", {code})); }
+function releaseKey(code) { window.dispatchEvent(new KeyboardEvent("keyup", {code})); }
+function tapButton(id, action) {
+  const el = document.getElementById(id);
+  el.addEventListener("pointerdown", e => { e.preventDefault(); action(el); });
+}
+tapButton("btnJump", () => { pressKey("Space"); setTimeout(() => releaseKey("Space"), 80); });
+tapButton("btnRun", el => {
+  runOn = !runOn;
+  el.classList.toggle("active", runOn);
+  if(!runOn) keys.ShiftLeft = false;
+});
+tapButton("btnLong", () => {                  // Packy: crouch + jump in one tap
+  if(currentCharacter !== "packy" || settingsOpen || sitState || verticalVelocity !== 0) return;
+  keys.KeyC = true;
+  pressKey("Space");
+  keys.KeyC = false;
+  releaseKey("Space");
+});
+tapButton("btnDive", () => { pressKey("KeyE"); releaseKey("KeyE"); });
+tapButton("btnAct", () => {                   // shop or chair, whichever you're next to
+  pressKey("KeyB"); releaseKey("KeyB");
+  pressKey("KeyT"); releaseKey("KeyT");
+});
+
+// Camera: drag to turn it, quick tap to walk to that spot
+const touchPointers = new Map();
+renderer.domElement.addEventListener("pointerdown", e => {
+  if(e.pointerType !== "touch") return;
+  touchPointers.set(e.pointerId, {x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, t:performance.now(), dragged:false});
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  const t = touchPointers.get(e.pointerId);
+  if(!t || settingsOpen) return;
+  if(!t.dragged && Math.hypot(e.clientX - t.sx, e.clientY - t.sy) > 12) t.dragged = true;
+  if(t.dragged) {
+    cameraAngle -= (e.clientX - t.x)*.008;
+    cameraHeight = THREE.MathUtils.clamp(cameraHeight + (e.clientY - t.y)*.03, 2, 10);
+  }
+  t.x = e.clientX;
+  t.y = e.clientY;
+});
+function endTouchPointer(e) {
+  const t = touchPointers.get(e.pointerId);
+  if(!t) return;
+  touchPointers.delete(e.pointerId);
+  if(e.type === "pointerup" && !t.dragged && performance.now() - t.t < 350 && !settingsOpen && !sitState) {
+    walkToScreenPoint(e.clientX, e.clientY);
+  }
+}
+renderer.domElement.addEventListener("pointerup", endTouchPointer);
+renderer.domElement.addEventListener("pointercancel", endTouchPointer);
+
+// Called every frame: show only the buttons that make sense right now
+function updateTouchUI() {
+  if(!isTouch) return;
+  touchLayer.style.visibility = settingsOpen ? "hidden" : "visible";
+  const packy = currentCharacter === "packy";
+  document.getElementById("btnLong").style.display = packy ? "flex" : "none";
+  document.getElementById("btnDive").style.display = packy ? "flex" : "none";
+  const act = document.getElementById("btnAct");
+  act.style.display = ((nearShop || nearPortal) && !sitState) ? "flex" : "none";
+  act.textContent = nearShop ? "SHOP" : "SIT";
+  if(runOn) keys.ShiftLeft = true;
+  const pp = document.getElementById("portalPrompt");
+  pp.textContent = pp.textContent.replace("Press T to", "Tap SIT to");
+}
 
 // ===== CAMERA SETTINGS =====
 let cameraAngle = 0;
@@ -1614,6 +2034,10 @@ function animate() {
     if(keys.KeyS) direction.sub(forward);
     if(keys.KeyD) direction.add(right);
     if(keys.KeyA) direction.sub(right);
+    if(joy.x !== 0 || joy.y !== 0) {          // touch joystick
+      direction.addScaledVector(forward, -joy.y);
+      direction.addScaledVector(right, joy.x);
+    }
   }
 
   // Keyboard movement cancels click-to-move
@@ -1804,6 +2228,38 @@ function animate() {
     }
   }
 
+  // Extreme Parkour: the duck NPC, the house door and the courses
+  const npcDx = gizmo.position.x - npc.position.x;
+  const npcDz = gizmo.position.z - npc.position.z;
+  const npcDist = Math.hypot(npcDx, npcDz);
+  const npcWant = npcDist < 9 ? Math.atan2(-npcDx, -npcDz) : Math.PI;
+  npc.rotation.y += Math.atan2(Math.sin(npcWant-npc.rotation.y), Math.cos(npcWant-npc.rotation.y))*.08;
+  document.getElementById("npcBubble").style.display =
+    (currentLevel === 1 && !settingsOpen && !sitState && npcDist < 7) ? "block" : "none";
+
+  // Walking into the door starts a new random course
+  if(currentLevel === 1 && !settingsOpen && !sitState && gizmo.position.y < 1 &&
+     Math.hypot(gizmo.position.x - HOUSE_X, gizmo.position.z - (HOUSE_Z + 2.1)) < 1.2) {
+    enterParkour();
+  }
+
+  if(currentLevel === 3 && !settingsOpen) {
+    if(gizmo.position.y < parkourFallY) {
+      teleportTo(3, "FELL! TRY AGAIN");                     // back to the start of the same course
+    } else {
+      let standingOn = -1;
+      parkourPlatforms.forEach((pp, i) => {
+        if(Math.abs(gizmo.position.x - pp.x) < pp.size/2 && Math.abs(gizmo.position.z - pp.z) < pp.size/2 &&
+           Math.abs(gizmo.position.y - (pp.y + 1.05)) < .3 && verticalVelocity === 0) standingOn = Math.max(standingOn, i);
+      });
+      if(standingOn > parkourReached) {
+        parkourReached = standingOn;
+        updateTurnipHud();
+      }
+      if(!parkourWon && parkourPlatforms.length > 1 && parkourReached === parkourPlatforms.length - 1) winParkour();
+    }
+  }
+
   // Chairs: show the prompt when you're next to one
   nearPortal = null;
   if(!settingsOpen && !sitState) {
@@ -1814,6 +2270,10 @@ function animate() {
        Math.hypot(gizmo.position.x - CLOUD_X, gizmo.position.z - CLOUD_PORTAL_Z) < 2.5 &&
        Math.abs(gizmo.position.y - (CLOUD_Y+1.05)) < 2) {
       nearPortal = "toIsland";
+    } else if(currentLevel === 3 && exitPos &&
+       Math.hypot(gizmo.position.x - exitPos.x, gizmo.position.z - exitPos.z) < 2.5 &&
+       Math.abs(gizmo.position.y - exitPos.y) < 2) {
+      nearPortal = "toHouse";                               // the chair on the parkour start platform
     }
   }
   const portalPrompt = document.getElementById("portalPrompt");
@@ -1822,6 +2282,8 @@ function animate() {
 
   // Sitting in a chair: spin until the warp
   if(sitState) updateSitting(dt, frame);
+
+  updateTouchUI();
 
   // Camera follow
   const cameraTarget = new THREE.Vector3(
@@ -1864,8 +2326,21 @@ const spot = (min, range) => {
 };
 const trunks = scene.children.filter(o => o.isMesh && o.geometry.type === "CylinderGeometry");
 const tops = scene.children.filter(o => o.isMesh && o.geometry.type === "ConeGeometry");
+// Trees never grow through Rufus's shop, the parkour house or the duck beside it
+const keepClear = (typeof SHOP_X !== "undefined" && typeof HOUSE_X !== "undefined")
+  ? [[SHOP_X, SHOP_Z, 7], [HOUSE_X, HOUSE_Z, 6], [HOUSE_X - 4, HOUSE_Z + 2.2, 3]] : [];
+function clearOfBuildings(x, z) {
+  for (const [cx, cz, r] of keepClear) {
+    const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
+    if (d < r) {
+      if (d < 0.01) { x = cx + r; }
+      else { x = cx + dx / d * r; z = cz + dz / d * r; }
+    }
+  }
+  return [x, z];
+}
 trunks.forEach((t, i) => {
-  const [x, z] = spot(15, 30);
+  const [x, z] = clearOfBuildings(...spot(15, 30));
   t.position.x = tops[i].position.x = x;
   t.position.z = tops[i].position.z = z;
 });
