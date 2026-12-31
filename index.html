@@ -112,8 +112,9 @@ canvas { touch-action:none; }
 #touchLayer { display:none; }
 body.touch #touchLayer { display:block; }
 body.touch #help { display:none; }
-body.touch #settingsButton { bottom:auto; top:178px; right:20px; }
-body.touch #createButton { bottom:auto; top:130px; right:20px; }
+body.touch #settingsButton { bottom:auto; top:226px; right:20px; }
+body.touch #createButton { bottom:auto; top:178px; right:20px; }
+body.touch #levelsButton { bottom:auto; top:130px; right:20px; }
 #joyZone { position:fixed; left:0; bottom:0; width:45%; height:60%; z-index:8; touch-action:none; }
 #joyBase { position:fixed; width:120px; height:120px; border-radius:50%; background:rgba(255,255,255,.22); border:3px solid rgba(255,255,255,.5); z-index:8; pointer-events:none; display:flex; align-items:center; justify-content:center; }
 #joyKnob { width:52px; height:52px; border-radius:50%; background:rgba(255,255,255,.6); border:3px solid rgba(0,0,0,.25); }
@@ -126,12 +127,12 @@ body.touch #createButton { bottom:auto; top:130px; right:20px; }
 #btnLong { right:0; bottom:105px; }
 #btnDive { right:90px; bottom:100px; }
 #btnAct { right:45px; bottom:205px; width:90px; border-radius:36px; font-size:16px; background:rgba(194,53,143,.75); }
-@media (max-width:760px) { #title { font-size:24px; top:10px; } #ui { font-size:18px; top:12px; left:12px; } #musicControl { top:10px; right:10px; padding:8px; } body.touch #settingsButton { top:160px; right:10px; } body.touch #createButton { top:112px; right:10px; } }
+@media (max-width:760px) { #title { font-size:24px; top:10px; } #ui { font-size:18px; top:12px; left:12px; } #musicControl { top:10px; right:10px; padding:8px; } body.touch #settingsButton { top:208px; right:10px; } body.touch #createButton { top:160px; right:10px; } body.touch #levelsButton { top:112px; right:10px; } }
 
 /* ===== LEVEL EDITOR ===== */
 #createButton { position:absolute; bottom:72px; right:20px; z-index:10; padding:10px 16px; border:0; border-radius:12px; cursor:pointer; font-size:16px; font-weight:bold; color:#fff; background:rgba(194,53,143,.75); text-shadow:2px 2px #333; }
 #createButton:hover { background:rgba(194,53,143,.95); }
-body.editing #createButton, body.playingCustom #createButton, body.editing #help, body.editing #touchButtons { display:none; }
+body.editing #createButton, body.playingCustom #createButton, body.editing #levelsButton, body.playingCustom #levelsButton, body.editing #help, body.editing #touchButtons { display:none; }
 #editorPanel { position:fixed; left:50%; transform:translateX(-50%); bottom:10px; z-index:9; display:none; background:rgba(20,20,30,.72); padding:8px; border-radius:14px; max-width:calc(100vw - 12px); color:#fff; font-weight:bold; }
 body.editing #editorPanel { display:block; }
 .edRow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:center; margin:4px 0; }
@@ -141,6 +142,7 @@ body.editing #editorPanel { display:block; }
 .edColor { width:26px; height:26px; border-radius:50%; border:3px solid rgba(255,255,255,.5); padding:0; cursor:pointer; }
 .edColor.active { border-color:#fff; box-shadow:0 0 0 2px #2f9e44; }
 #edH { min-width:22px; text-align:center; }
+.edHint { font-size:11px; font-weight:normal; opacity:.85; text-align:center; margin-bottom:2px; }
 #editBackBtn { position:absolute; top:70px; left:50%; transform:translateX(-50%); z-index:9; display:none; padding:8px 16px; border:0; border-radius:12px; background:rgba(20,20,30,.72); color:#fff; font:bold 15px Arial; cursor:pointer; }
 body.playingCustom #editBackBtn { display:block; }
 #customOverlay { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(20,30,60,.55); }
@@ -150,6 +152,23 @@ body.playingCustom #editBackBtn { display:block; }
 #customPanel p { margin:0 0 14px; font-size:16px; }
 #customButtons { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
 #customButtons .hatBtn { font-size:16px; padding:10px 18px; }
+
+/* ===== PUBLISHED LEVELS ===== */
+#levelsButton { position:absolute; bottom:124px; right:20px; z-index:10; padding:10px 16px; border:0; border-radius:12px; cursor:pointer; font-size:16px; font-weight:bold; color:#fff; background:rgba(47,127,196,.8); text-shadow:2px 2px #333; }
+#levelsButton:hover { background:rgba(47,127,196,1); }
+#levelsOverlay { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(20,30,60,.55); }
+#levelsOverlay.open { display:flex; }
+#levelsPanel { width:min(560px, calc(100vw - 32px)); max-height:calc(100vh - 32px); overflow:auto; background:#fff6d6; border:5px solid #78421e; border-radius:18px; box-shadow:0 8px 0 #4d2a12; padding:20px 22px 22px; color:#4d2a12; }
+#levelsHeader { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+#levelsHeader h2 { margin:0; font-size:28px; color:#2f7fc4; }
+#levelsClose { width:36px; height:36px; border:0; border-radius:50%; cursor:pointer; font-size:16px; font-weight:bold; color:#fff; background:#78421e; }
+#levelsStatus { font-weight:bold; margin:0 0 10px; }
+#levelsList { display:flex; flex-direction:column; gap:10px; }
+.lvlCard { display:flex; align-items:center; gap:10px; padding:10px 12px; border:4px solid #d9b977; border-radius:14px; background:#fffdf2; }
+.lvlInfo { flex:1; min-width:0; }
+.lvlName { font-weight:bold; font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lvlMeta { font-size:12px; opacity:.8; }
+.lvlCard .hatBtn { flex:none; }
 </style>
 </head>
 <body>
@@ -177,6 +196,7 @@ UP / DOWN ARROWS - Camera Height
   VOLUME <input id="musicVolume" type="range" min="0" max="1" step="0.05" value="0.3">
 </div>
 
+<button id="levelsButton">PLAY LEVELS</button>
 <button id="createButton">CREATE LEVEL</button>
 <button id="settingsButton" aria-haspopup="dialog">SETTINGS</button>
 
@@ -222,6 +242,7 @@ UP / DOWN ARROWS - Camera Height
 <div id="shopPrompt">Press B to visit Rufus’s Hat Shop</div>
 
 <div id="editorPanel">
+  <div class="edHint" id="edHint"></div>
   <div class="edRow" id="edTools">
     <button class="edBtn" data-tool="p2">Block 2</button>
     <button class="edBtn active" data-tool="p4">Block 4</button>
@@ -243,8 +264,20 @@ UP / DOWN ARROWS - Camera Height
     <button class="edBtn" id="edPlay">PLAY TEST</button>
     <button class="edBtn" id="edExport">EXPORT</button>
     <button class="edBtn" id="edImport">IMPORT</button>
+    <button class="edBtn" id="edPublish">PUBLISH</button>
     <button class="edBtn danger" id="edClear">CLEAR</button>
     <button class="edBtn" id="edExit">EXIT</button>
+  </div>
+</div>
+<div id="levelsOverlay">
+  <div id="levelsPanel" role="dialog" aria-modal="true" aria-labelledby="levelsTitle">
+    <div id="levelsHeader">
+      <h2 id="levelsTitle">Player Levels</h2>
+      <button id="levelsClose" aria-label="Close">X</button>
+    </div>
+    <p id="levelsStatus">Looking for levels...</p>
+    <div id="levelsList"></div>
+    <div class="edRow" style="margin-top:12px"><button class="hatBtn" id="levelsRefresh">Refresh</button></div>
   </div>
 </div>
 <button id="editBackBtn">BACK TO EDITOR</button>
@@ -590,7 +623,7 @@ document.querySelectorAll(".charCard").forEach(card => {
   });
 });
 window.addEventListener("keydown", e => {
-  if(e.code === "Escape" && settingsOpen) { if(shopOpen) closeShop(); else if(portalOpen) closePortalDialog(); else if(rewardOpen) goHomeFromParkour(); else if(customOpen) customBackToEditor(); else closeSettings(); }
+  if(e.code === "Escape" && settingsOpen) { if(shopOpen) closeShop(); else if(portalOpen) closePortalDialog(); else if(rewardOpen) goHomeFromParkour(); else if(customOpen) customBackToEditor(); else if(levelsOpen) closeLevels(); else closeSettings(); }
 });
 
 // ===== TURNIPS =====
@@ -1880,10 +1913,11 @@ function clearCustom() {
   scene.add(customGroup);
 }
 
-function rebuildCustom(forPlay) {
+function rebuildCustom(forPlay, data) {
+  data = data || levelData;
   clearCustom();
   let lowest = Infinity;
-  levelData.objects.forEach((o, i) => {
+  data.objects.forEach((o, i) => {
     const wx = ED_X + o.x, wy = ED_Y + o.h, wz = ED_Z + o.z;
     lowest = Math.min(lowest, wy);
     let obj;
@@ -2087,6 +2121,9 @@ window.addEventListener("keydown", e => {
 });
 
 // ----- Editor panel -----
+document.getElementById("edHint").textContent = isTouch
+  ? "Joystick moves the camera. Drag to turn it. Tap to place. Pick a tool, color and height below."
+  : "WASD move, arrows or drag turn, wheel zoom, Q/E height. Click places, right-click erases.";
 const colorBox = document.getElementById("edColors");
 ED_COLORS.forEach(c => {
   const b = document.createElement("button");
@@ -2165,20 +2202,35 @@ function enterEditor() {
   showMessage("LEVEL EDITOR", 1500);
 }
 
-function playCustom() {
-  if(!editorMode) return;
-  if(!customStart) { showMessage("PLACE A START FIRST", 1800); return; }
+let playFromEditor = true;       // true when play-testing your own level, false when playing someone else's
+let customName = "";
+
+function beginPlay(data, fromEditor, name) {
+  playFromEditor = fromEditor;
+  customName = name || "";
   editorMode = false;
   customPlaying = true;
   customWon = false;
   customCollected = 0;
-  rebuildCustom(true);
+  rebuildCustom(true, data);
   customTurnipTotal = customTurnips.length;
   editorGroup.visible = false;
   gizmo.visible = true;
   document.body.classList.remove("editing");
   document.body.classList.add("playingCustom");
-  teleportTo(4, "PLAY TEST!", customStart);
+  document.getElementById("editBackBtn").textContent = fromEditor ? "BACK TO EDITOR" : "LEAVE LEVEL";
+  teleportTo(4, fromEditor ? "PLAY TEST!" : "PLAYING: " + customName.toUpperCase(), customStart);
+}
+
+function playCustom() {
+  if(!editorMode) return;
+  if(!levelData.objects.some(o => o.t === "start")) { showMessage("PLACE A START FIRST", 1800); return; }
+  beginPlay(levelData, true, "");
+}
+
+function leaveCustomPlay() {
+  if(playFromEditor) backToEditor();
+  else exitToIsland();
 }
 
 function backToEditor() {
@@ -2213,9 +2265,10 @@ function winCustom() {
   customWon = true;
   playUnlockSound();
   flashScreen();
-  document.getElementById("customWinText").textContent = customTurnipTotal > 0
-    ? "You reached the goal and collected " + customCollected + " of " + customTurnipTotal + " turnips."
-    : "You reached the goal!";
+  const what = playFromEditor ? "You reached the goal" : "You beat " + customName;
+  document.getElementById("customWinText").textContent = what +
+    (customTurnipTotal > 0 ? " and collected " + customCollected + " of " + customTurnipTotal + " turnips." : "!");
+  document.getElementById("customBack").textContent = playFromEditor ? "Back to editor" : "Leave level";
   settingsOpen = true;            // pauses the game controls
   customOpen = true;
   for(const k in keys) keys[k] = false;
@@ -2228,14 +2281,210 @@ function closeCustomDialog() {
   customOverlay.classList.remove("open");
   if(document.activeElement) document.activeElement.blur();
 }
-function customBackToEditor() { closeCustomDialog(); backToEditor(); }
+function customBackToEditor() { closeCustomDialog(); leaveCustomPlay(); }
 
 document.getElementById("customBack").addEventListener("click", customBackToEditor);
 document.getElementById("customExit").addEventListener("click", () => { closeCustomDialog(); exitToIsland(); });
-document.getElementById("editBackBtn").addEventListener("click", () => { if(customPlaying && !settingsOpen) backToEditor(); });
+document.getElementById("editBackBtn").addEventListener("click", () => { if(customPlaying && !settingsOpen) leaveCustomPlay(); });
 document.getElementById("edPlay").addEventListener("click", playCustom);
 document.getElementById("edExit").addEventListener("click", exitToIsland);
 document.getElementById("createButton").addEventListener("click", enterEditor);
+
+// ===== PUBLISHING LEVELS + THE LEVEL BROWSER =====
+// Levels are shared through the same free online relay the multiplayer uses: each published level is one
+// small saved message. Anyone with the game can list and play them. There is no account system or
+// moderation, so treat names and authors as anonymous text.
+function cleanText(t, max) {
+  return String(t).replace(/[\u0000-\u001f\u007f<>]/g, "").trim().slice(0, max);
+}
+function newLevelId() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+function myLevelIds() {
+  try { return JSON.parse(localStorage.getItem("gizmo64-my-levels") || "[]"); } catch(e) { return []; }
+}
+function saveMyLevelIds(ids) {
+  try { localStorage.setItem("gizmo64-my-levels", JSON.stringify(ids)); } catch(e) {}
+}
+
+function publishLevel() {
+  const net = window.gizmoLevels;
+  if(!net || !net.ready()) { showMessage("CAN\u2019T REACH THE LEVEL SERVER", 2200); return; }
+  const objs = levelData.objects;
+  if(!objs.some(o => o.t === "p") || !objs.some(o => o.t === "start") || !objs.some(o => o.t === "goal")) {
+    showMessage("YOUR LEVEL NEEDS A BLOCK, A START AND A GOAL", 2600);
+    return;
+  }
+
+  let info = null;
+  try { info = JSON.parse(localStorage.getItem("gizmo64-published") || "null"); } catch(e) {}
+  let id = null, name = "";
+  if(info && info.id && window.confirm('Update your published level "' + info.name + '"?\n\nOK = update it\nCancel = publish as a new level')) {
+    id = info.id;
+    name = info.name;
+  }
+  const typed = window.prompt("Name your level:", name || "My level");
+  if(typed === null) return;
+  name = cleanText(typed, 30) || "My level";
+
+  let author = "";
+  try { author = localStorage.getItem("gizmo64-author") || ""; } catch(e) {}
+  if(!author) {
+    const typedAuthor = window.prompt("Your name (shown with your level):", "Anonymous");
+    if(typedAuthor === null) return;
+    author = cleanText(typedAuthor, 20) || "Anonymous";
+    try { localStorage.setItem("gizmo64-author", author); } catch(e) {}
+  }
+
+  if(!id) id = newLevelId();
+  const payload = JSON.stringify({ v:1, name, author, time:Date.now(), level:levelData });
+  if(payload.length > 40000) { showMessage("LEVEL IS TOO BIG TO PUBLISH", 2200); return; }
+
+  net.publish(id, payload);
+  try { localStorage.setItem("gizmo64-published", JSON.stringify({id, name})); } catch(e) {}
+  const mine = myLevelIds();
+  if(!mine.includes(id)) { mine.push(id); saveMyLevelIds(mine); }
+  playCoinSound();
+  showMessage("LEVEL PUBLISHED! EVERYONE CAN PLAY IT", 2600);
+}
+document.getElementById("edPublish").addEventListener("click", publishLevel);
+
+// Check a level someone else published before trusting any of it
+function parseLevelEntry(id, text) {
+  if(!/^[a-z0-9]{6,32}$/.test(id) || text.length > 40000) return null;
+  let o;
+  try { o = JSON.parse(text); } catch(e) { return null; }
+  if(!o || o.v !== 1 || typeof o.name !== "string" || typeof o.author !== "string" || !Number.isFinite(o.time)) return null;
+  const level = cleanLevel(o.level);
+  if(!level || !level.objects.some(x => x.t === "start") || !level.objects.some(x => x.t === "goal")) return null;
+  return {
+    id,
+    name: cleanText(o.name, 30) || "Untitled",
+    author: cleanText(o.author, 20) || "Anonymous",
+    time: o.time,
+    level,
+    blocks: level.objects.filter(x => x.t === "p").length,
+    turnips: level.objects.filter(x => x.t === "turnip").length
+  };
+}
+
+const publishedLevels = new Map();
+const levelsOverlay = document.getElementById("levelsOverlay");
+const levelsList = document.getElementById("levelsList");
+let levelsOpen = false;
+let levelsMessage = "Looking for levels...";
+
+function onLevelMessage(id, text) {
+  if(text === "") publishedLevels.delete(id);            // empty message = the author unpublished it
+  else {
+    const entry = parseLevelEntry(id, text);
+    if(entry) publishedLevels.set(id, entry);
+  }
+  if(levelsOpen) renderLevels();
+}
+
+function renderLevels() {
+  const entries = [...publishedLevels.values()].sort((a, b) => b.time - a.time).slice(0, 60);
+  document.getElementById("levelsStatus").textContent = entries.length
+    ? entries.length + (entries.length === 1 ? " level" : " levels")
+    : levelsMessage;
+  levelsList.innerHTML = "";
+  const mine = myLevelIds();
+  for(const e of entries) {
+    const card = document.createElement("div");
+    card.className = "lvlCard";
+
+    const info = document.createElement("div");
+    info.className = "lvlInfo";
+    const title = document.createElement("div");
+    title.className = "lvlName";
+    title.textContent = e.name;
+    const meta = document.createElement("div");
+    meta.className = "lvlMeta";
+    meta.textContent = "by " + e.author + " - " + e.blocks + " blocks, " + e.turnips + " turnips";
+    info.appendChild(title);
+    info.appendChild(meta);
+    card.appendChild(info);
+
+    const play = document.createElement("button");
+    play.className = "hatBtn";
+    play.textContent = "PLAY";
+    play.dataset.id = e.id;
+    play.dataset.action = "play";
+    card.appendChild(play);
+
+    if(mine.includes(e.id)) {
+      const remove = document.createElement("button");
+      remove.className = "hatBtn unequip";
+      remove.textContent = "UNPUBLISH";
+      remove.dataset.id = e.id;
+      remove.dataset.action = "remove";
+      card.appendChild(remove);
+    }
+    levelsList.appendChild(card);
+  }
+}
+
+function startListeningForLevels() {
+  const net = window.gizmoLevels;
+  publishedLevels.clear();
+  if(!net || !net.ready()) {
+    levelsMessage = "Can\u2019t reach the level server. Check your connection, or an ad blocker may be blocking it.";
+    renderLevels();
+    return;
+  }
+  levelsMessage = "Looking for levels...";
+  renderLevels();
+  net.listen(onLevelMessage);
+  setTimeout(() => {
+    if(levelsOpen && publishedLevels.size === 0) {
+      levelsMessage = "No levels have been published yet. Be the first with CREATE LEVEL!";
+      renderLevels();
+    }
+  }, 3500);
+}
+
+function openLevels() {
+  if(levelsOpen || editorMode || customPlaying || sitState || settingsOpen) return;
+  settingsOpen = true;            // pauses the game controls
+  levelsOpen = true;
+  for(const k in keys) keys[k] = false;
+  levelsOverlay.classList.add("open");
+  startListeningForLevels();
+}
+
+function closeLevels() {
+  settingsOpen = false;
+  levelsOpen = false;
+  levelsOverlay.classList.remove("open");
+  if(window.gizmoLevels) window.gizmoLevels.unlisten();
+  if(document.activeElement) document.activeElement.blur();
+}
+
+levelsList.addEventListener("click", e => {
+  const btn = e.target.closest("button");
+  if(!btn) return;
+  const id = btn.dataset.id;
+  if(btn.dataset.action === "play") {
+    const entry = publishedLevels.get(id);
+    if(!entry) return;
+    closeLevels();
+    beginPlay(entry.level, false, entry.name);
+  } else if(btn.dataset.action === "remove") {
+    if(window.gizmoLevels) window.gizmoLevels.unpublish(id);
+    saveMyLevelIds(myLevelIds().filter(x => x !== id));
+    publishedLevels.delete(id);
+    try {
+      const info = JSON.parse(localStorage.getItem("gizmo64-published") || "null");
+      if(info && info.id === id) localStorage.removeItem("gizmo64-published");
+    } catch(err) {}
+    renderLevels();
+  }
+});
+document.getElementById("levelsClose").addEventListener("click", closeLevels);
+document.getElementById("levelsRefresh").addEventListener("click", startListeningForLevels);
+levelsOverlay.addEventListener("pointerdown", e => { if(e.target === levelsOverlay) closeLevels(); });
+document.getElementById("levelsButton").addEventListener("click", openLevels);
 
 // ===== CAMERA SETTINGS =====
 let cameraAngle = 0;
@@ -2893,6 +3142,8 @@ window.addEventListener("resize", () => {
 const PUBLIC_ROOM = "tHe aMazING hoUSE";
 const BROKER = "wss://broker.emqx.io:8084/mqtt";   // free public relay
 const PREFIX = "gizmo64-aranvg/v1/";
+const LEVELS_PREFIX = PREFIX + "levels/";   // published levels live here, one retained message each
+let levelListener = null;
 const myId = Math.random().toString(36).slice(2, 10);
 const enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -3081,6 +3332,10 @@ if (client) {
   client.on("close", showOffline);
 
   client.on("message", async (topic, raw) => {
+    if (topic.startsWith(LEVELS_PREFIX)) {      // a published level (or an empty message = unpublished)
+      if (levelListener) levelListener(topic.slice(LEVELS_PREFIX.length), raw.toString());
+      return;
+    }
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch (e) { return; }
     if (!msg) return;
@@ -3104,6 +3359,15 @@ if (client) {
 } else {
   showOffline();
 }
+
+// Used by the game's level browser and PUBLISH button
+window.gizmoLevels = {
+  ready: () => !!(client && client.connected),
+  publish: (id, json) => { if (client && client.connected) client.publish(LEVELS_PREFIX + id, json, { retain: true, qos: 1 }); },
+  unpublish: id => { if (client && client.connected) client.publish(LEVELS_PREFIX + id, "", { retain: true, qos: 1 }); },
+  listen: cb => { levelListener = cb; if (client && client.connected) client.subscribe(LEVELS_PREFIX + "#", { qos: 1 }); },
+  unlisten: () => { levelListener = null; if (client && client.connected) client.unsubscribe(LEVELS_PREFIX + "#"); }
+};
 
 async function moveTo(next) {
   await send(room, { id: myId, bye: true });
