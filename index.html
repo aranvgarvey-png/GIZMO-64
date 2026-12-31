@@ -169,6 +169,27 @@ body.playingCustom #editBackBtn { display:block; }
 .lvlName { font-weight:bold; font-size:17px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .lvlMeta { font-size:12px; opacity:.8; }
 .lvlCard .hatBtn { flex:none; }
+
+/* ===== CHAT ===== */
+#chatBox { position:fixed; left:20px; bottom:300px; width:min(380px, calc(100vw - 40px)); z-index:9; pointer-events:none; }
+#chatLog { max-height:170px; overflow-y:auto; scrollbar-width:none; color:#fff; font-size:14px; line-height:1.35; text-shadow:1px 1px 2px #000, 0 0 4px #000; }
+#chatLog::-webkit-scrollbar { display:none; }
+.chatRow { padding:1px 0; opacity:1; transition:opacity 1.2s; word-wrap:break-word; }
+.chatRow.old { opacity:0; }
+#chatBox.open .chatRow.old { opacity:1; }
+#chatBox.open #chatLog { pointer-events:auto; background:rgba(0,0,0,.35); border-radius:8px; padding:4px 8px; }
+.chatRow.system { color:#ffe9a8; font-style:italic; }
+.chatWho { font-weight:bold; }
+.chatRow.me .chatWho { color:#8fe3ff; }
+.chatRow.them .chatWho { color:#ffd27a; cursor:pointer; }
+#chatInputRow { display:none; gap:6px; margin-top:6px; pointer-events:auto; }
+#chatBox.open #chatInputRow { display:flex; }
+#chatInput { flex:1; min-width:0; padding:9px 12px; border:3px solid #78421e; border-radius:10px; font:inherit; font-size:15px; background:#fffdf2; color:#222; }
+#chatSend { padding:9px 12px; border:0; border-radius:10px; background:#2f9e44; color:#fff; font:bold 14px Arial; cursor:pointer; }
+#chatButton { display:none; position:fixed; left:12px; top:132px; z-index:10; padding:8px 14px; border:0; border-radius:12px; background:rgba(0,0,0,.4); color:#fff; font:bold 14px Arial; text-shadow:1px 1px #333; }
+body.touch #chatButton { display:block; }
+body.touch #chatBox { top:178px; bottom:auto; left:12px; }
+body.touch.editing #chatButton { display:none; }
 </style>
 </head>
 <body>
@@ -184,6 +205,7 @@ C + SPACE - Long Jump (Packy)<br>
 E in the air - Dive (Packy)<br>
 B near the shop - Hat Shop<br>
 T at a chair - Sit and spin away<br>
+ENTER - Chat<br>
 Orange house door - Extreme Parkour<br>
 LEFT / RIGHT ARROWS - Rotate Camera<br>
 UP / DOWN ARROWS - Camera Height
@@ -241,6 +263,14 @@ UP / DOWN ARROWS - Camera Height
 </div>
 <div id="shopPrompt">Press B to visit Rufus’s Hat Shop</div>
 
+<div id="chatBox">
+  <div id="chatLog"></div>
+  <div id="chatInputRow">
+    <input id="chatInput" maxlength="120" autocomplete="off" placeholder="Type a message, Enter to send">
+    <button id="chatSend">SEND</button>
+  </div>
+</div>
+<button id="chatButton">CHAT</button>
 <div id="editorPanel">
   <div class="edHint" id="edHint"></div>
   <div class="edRow" id="edTools">
@@ -2333,14 +2363,7 @@ function publishLevel() {
   if(typed === null) return;
   name = cleanText(typed, 30) || "My level";
 
-  let author = "";
-  try { author = localStorage.getItem("gizmo64-author") || ""; } catch(e) {}
-  if(!author) {
-    const typedAuthor = window.prompt("Your name (shown with your level):", "Anonymous");
-    if(typedAuthor === null) return;
-    author = cleanText(typedAuthor, 20) || "Anonymous";
-    try { localStorage.setItem("gizmo64-author", author); } catch(e) {}
-  }
+  const author = playerName;                  // levels are shown "by" your username
 
   if(!id) id = newLevelId();
   const payload = JSON.stringify({ v:1, name, author, time:Date.now(), level:levelData });
@@ -2516,6 +2539,269 @@ document.getElementById("levelsClose").addEventListener("click", closeLevels);
 document.getElementById("levelsRefresh").addEventListener("click", startListeningForLevels);
 levelsOverlay.addEventListener("pointerdown", e => { if(e.target === levelsOverlay) closeLevels(); });
 document.getElementById("levelsButton").addEventListener("click", openLevels);
+
+// ===== USERNAMES + CHAT =====
+function cleanName(t) {
+  return String(t).replace(/[^A-Za-z0-9 _.\-]/g, "").replace(/\s+/g, " ").trim().slice(0, 16);
+}
+
+let playerName = "";
+try { playerName = cleanName(localStorage.getItem("gizmo64-username") || ""); } catch(e) {}
+if(playerName.length < 2) {
+  playerName = "Player" + Math.floor(1000 + Math.random()*9000);
+  try { localStorage.setItem("gizmo64-username", playerName); } catch(e) {}
+}
+
+// ----- Name tags and speech bubbles (little pictures that always face the camera) -----
+function roundRectPath(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x+r, y);
+  g.arcTo(x+w, y, x+w, y+h, r);
+  g.arcTo(x+w, y+h, x, y+h, r);
+  g.arcTo(x, y+h, x, y, r);
+  g.arcTo(x, y, x+w, y, r);
+  g.closePath();
+}
+
+function drawNameTag(canvas, text) {
+  const g = canvas.getContext("2d");
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.fillStyle = "rgba(0,0,0,.55)";
+  roundRectPath(g, 4, 8, canvas.width-8, canvas.height-16, 22);
+  g.fill();
+  let size = 32;
+  g.font = "bold " + size + "px Arial";
+  while(g.measureText(text).width > canvas.width - 36 && size > 14) {
+    size -= 2;
+    g.font = "bold " + size + "px Arial";
+  }
+  g.fillStyle = "#ffffff";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, canvas.width/2, canvas.height/2 + 1);
+}
+
+function makeNameSprite(text) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 64;
+  drawNameTag(canvas, text);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(canvas), transparent:true, depthTest:false, fog:false
+  }));
+  sprite.scale.set(3.6, .9, 1);
+  sprite.renderOrder = 10;
+  sprite.userData.canvas = canvas;
+  return sprite;
+}
+
+function redrawNameSprite(sprite, text) {
+  drawNameTag(sprite.userData.canvas, text);
+  sprite.material.map.needsUpdate = true;
+}
+
+function makeBubbleSprite(text) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 192;
+  const g = canvas.getContext("2d");
+  g.font = "bold 30px Arial";
+  const lines = [];
+  let line = "";
+  for(const word of text.split(" ")) {
+    const attempt = line ? line + " " + word : word;
+    if(g.measureText(attempt).width > 440 && line) { lines.push(line); line = word; }
+    else line = attempt;
+  }
+  if(line) lines.push(line);
+  const shown = lines.slice(0, 3);
+  if(lines.length > 3) shown[2] = shown[2].slice(0, -1) + "...";
+
+  const h = 24 + shown.length*38;
+  const top = canvas.height - 34 - h;
+  g.fillStyle = "#ffffff";
+  g.strokeStyle = "#222222";
+  g.lineWidth = 5;
+  roundRectPath(g, 8, top, 496, h, 24);
+  g.fill();
+  g.stroke();
+  g.beginPath();                              // little tail pointing down at the head
+  g.moveTo(236, top+h-2);
+  g.lineTo(256, top+h+26);
+  g.lineTo(276, top+h-2);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.fillStyle = "#222222";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = "bold 30px Arial";
+  shown.forEach((l, i) => g.fillText(l, 256, top + 12 + 19 + i*38, 470));
+
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: new THREE.CanvasTexture(canvas), transparent:true, depthTest:false, fog:false
+  }));
+  sprite.scale.set(6.4, 2.4, 1);
+  sprite.renderOrder = 11;
+  return sprite;
+}
+
+function disposeSprite(sprite) {
+  if(!sprite) return;
+  if(sprite.parent) sprite.parent.remove(sprite);
+  if(sprite.material.map) sprite.material.map.dispose();
+  sprite.material.dispose();
+}
+
+// A bubble that sits above someone's head for a few seconds. "holder" keeps the current bubble and its timer.
+function showBubbleOn(parent, text, y, holder) {
+  clearTimeout(holder.bubbleTimer);
+  disposeSprite(holder.bubble);
+  holder.bubble = makeBubbleSprite(text);
+  holder.bubble.position.set(0, y, 0);
+  parent.add(holder.bubble);
+  holder.bubbleTimer = setTimeout(() => { disposeSprite(holder.bubble); holder.bubble = null; }, 6000);
+}
+
+const ownTag = { bubble:null, bubbleTimer:0 };
+const ownLabel = makeNameSprite(playerName);
+ownLabel.position.set(0, 4.4, 0);
+gizmo.add(ownLabel);
+
+function setPlayerName(name) {
+  const clean = cleanName(name);
+  if(clean.length < 2) return false;
+  playerName = clean;
+  try { localStorage.setItem("gizmo64-username", playerName); } catch(e) {}
+  redrawNameSprite(ownLabel, playerName);
+  return true;
+}
+
+// ----- Chat box -----
+const chatBox = document.getElementById("chatBox");
+const chatLog = document.getElementById("chatLog");
+const chatInput = document.getElementById("chatInput");
+let chatOpen = false;
+let lastChatSent = 0;
+
+// A basic filter for common swear words. It is not perfect, so players can also block each other.
+const BAD_WORDS = /\b(fuck\w*|shit\w*|bitch\w*|asshole\w*|cunt\w*|dick\w*|piss\w*|bastard\w*)\b/gi;
+function filterText(t) { return t.replace(BAD_WORDS, m => "*".repeat(m.length)); }
+
+let blockedNames = new Set();
+try { blockedNames = new Set(JSON.parse(localStorage.getItem("gizmo64-blocked") || "[]")); } catch(e) {}
+function saveBlocked() {
+  try { localStorage.setItem("gizmo64-blocked", JSON.stringify([...blockedNames])); } catch(e) {}
+}
+function chatIsBlocked(name) { return blockedNames.has(String(name).toLowerCase()); }
+
+function chatAdd(name, text, kind) {
+  const row = document.createElement("div");
+  row.className = "chatRow " + kind;
+  if(kind === "system") {
+    row.textContent = text;
+  } else {
+    const who = document.createElement("span");
+    who.className = "chatWho";
+    who.textContent = name;
+    who.dataset.name = name;
+    row.appendChild(who);
+    row.appendChild(document.createTextNode(": " + text));
+  }
+  chatLog.appendChild(row);
+  while(chatLog.children.length > 60) chatLog.removeChild(chatLog.firstChild);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  setTimeout(() => row.classList.add("old"), 12000);     // old messages fade away until you open the chat
+}
+
+function openChat() {
+  if(chatOpen || settingsOpen || sitState) return;
+  chatOpen = true;
+  settingsOpen = true;            // pauses the game controls while you type
+  for(const k in keys) keys[k] = false;
+  chatBox.classList.add("open");
+  chatInput.value = "";
+  chatInput.focus();
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+function closeChat() {
+  if(!chatOpen) return;
+  chatOpen = false;
+  settingsOpen = false;
+  chatBox.classList.remove("open");
+  chatInput.blur();
+}
+
+function sendChat(raw) {
+  const text = raw.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120);
+  if(!text) return;
+
+  if(text[0] === "/") {                          // little commands
+    const [cmd, ...rest] = text.slice(1).split(" ");
+    const arg = rest.join(" ").trim();
+    if(cmd === "unblock" && arg) {
+      chatAdd("", blockedNames.delete(arg.toLowerCase()) ? arg + " is unblocked." : arg + " wasn\u2019t blocked.", "system");
+      saveBlocked();
+    } else if(cmd === "blocked") {
+      chatAdd("", blockedNames.size ? "Blocked: " + [...blockedNames].join(", ") : "You haven\u2019t blocked anyone.", "system");
+    } else {
+      chatAdd("", "Commands: /blocked and /unblock NAME. Click a player\u2019s name in the chat to block them.", "system");
+    }
+    return;
+  }
+
+  const now = Date.now();
+  if(now - lastChatSent < 700) { chatAdd("", "Slow down a little.", "system"); return; }
+  lastChatSent = now;
+
+  const shown = filterText(text);
+  const delivered = window.gizmoSendChat ? window.gizmoSendChat(shown) : false;
+  chatAdd(playerName, shown, "me");
+  showBubbleOn(gizmo, shown, 6.1, ownTag);
+  if(!delivered) chatAdd("", "You\u2019re not connected, so nobody else can see that.", "system");
+}
+
+chatInput.addEventListener("keydown", e => {
+  e.stopPropagation();                           // typing never moves the character
+  if(e.code === "Enter" || e.key === "Enter") {
+    e.preventDefault();
+    const text = chatInput.value;
+    closeChat();
+    sendChat(text);
+  } else if(e.code === "Escape" || e.key === "Escape") {
+    closeChat();
+  }
+});
+chatInput.addEventListener("keyup", e => e.stopPropagation());
+chatInput.addEventListener("blur", () => { setTimeout(closeChat, 0); });
+document.getElementById("chatSend").addEventListener("pointerdown", e => e.preventDefault());   // keep the keyboard open
+document.getElementById("chatSend").addEventListener("click", () => {
+  const text = chatInput.value;
+  closeChat();
+  sendChat(text);
+});
+document.getElementById("chatButton").addEventListener("click", openChat);
+
+chatLog.addEventListener("click", e => {         // click a player's name to block them
+  if(!chatOpen) return;
+  const name = e.target.dataset && e.target.dataset.name;
+  if(!name || name === playerName || !e.target.closest(".them")) return;
+  if(window.confirm("Block " + name + "? You won\u2019t see their messages.")) {
+    blockedNames.add(name.toLowerCase());
+    saveBlocked();
+    chatAdd("", name + " is blocked. Type /unblock " + name + " to undo.", "system");
+  }
+});
+
+window.addEventListener("keydown", e => {
+  if(e.code === "Enter" && !e.repeat && !settingsOpen && !sitState) {
+    e.preventDefault();
+    openChat();
+  }
+});
+
+chatAdd("", "Welcome, " + playerName + "! Press Enter to chat. You can change your username in Settings.", "system");
 
 // ===== CAMERA SETTINGS =====
 let cameraAngle = 0;
@@ -3210,6 +3496,10 @@ turnips.forEach(t => { const [x, z] = spot(3, 35); t.position.x = x; t.position.
 // ----- Settings UI -----
 const ui = document.createElement("div");
 ui.innerHTML = `
+  <h3 style="margin-top:18px">Username</h3>
+  <input id="mpUser" maxlength="16" autocomplete="off" placeholder="Username">
+  <button id="mpUserSave">Save username</button>
+  <p id="mpUserNote" style="margin:0 0 6px;font-size:13px">This is the name other players see above your head and in chat.</p>
   <h3 style="margin-top:18px">Multiplayer</h3>
   <p id="mpStatus" role="status" style="margin:0 0 10px;font-weight:bold">Connecting...</p>
   <input id="mpName" placeholder="Room name" maxlength="40" autocomplete="off">
@@ -3222,6 +3512,14 @@ ui.querySelectorAll("input,button").forEach(el => {
 });
 document.getElementById("settingsPanel").appendChild(ui);
 const $ = id => document.getElementById(id);
+$("mpUser").value = playerName;
+$("mpUserSave").onclick = () => {
+  const ok = setPlayerName($("mpUser").value);
+  $("mpUserNote").textContent = ok
+    ? "Saved! Other players see you as " + playerName + "."
+    : "Use 2 to 16 letters, numbers, spaces, _ - or .";
+  if (ok) $("mpUser").value = playerName;
+};
 
 // ----- Top-left HUD: which room you're in and how many players are with you -----
 const hud = document.createElement("div");
@@ -3282,14 +3580,21 @@ async function open(r, msg) {
 
 // h = the hat I'm wearing on the character I'm playing (null for none)
 const sendState = () => send(room, {
-  id: myId, c: currentCharacter, h: equippedHats[currentCharacter] || null,
+  id: myId, n: playerName, c: currentCharacter, h: equippedHats[currentCharacter] || null,
   x: +gizmo.position.x.toFixed(2), y: +gizmo.position.y.toFixed(2),
   z: +gizmo.position.z.toFixed(2), r: +gizmo.rotation.y.toFixed(2)
 });
 
-function removePlayer(id) {
+function removePlayer(id, quiet) {
   const p = others.get(id);
-  if (p) { scene.remove(p.mesh); others.delete(id); }
+  if (p) {
+    scene.remove(p.mesh);
+    others.delete(id);
+    clearTimeout(p.bubbleTimer);
+    disposeSprite(p.bubble);
+    disposeSprite(p.label);
+    if (!quiet && p.name) chatAdd("", p.name + " left", "system");
+  }
 }
 
 // Show the hat another player is wearing (and hide Gizmo's beanie if he has a shop hat on).
@@ -3310,10 +3615,11 @@ function showHat(p, hatId) {
 
 function updatePlayer(m) {
   if (!m || m.id === myId || typeof m.id !== "string") return;
+  if (typeof m.chat === "string") { onChat(m); return; }
   if (m.bye) return removePlayer(m.id);
   if (![m.x, m.y, m.z, m.r].every(Number.isFinite) || !["gizmo", "packy"].includes(m.c)) return;
   let p = others.get(m.id);
-  if (p && p.char !== m.c) { removePlayer(m.id); p = null; }
+  if (p && p.char !== m.c) { removePlayer(m.id, true); p = null; }
   if (!p) {
     if (others.size >= 20) return;
     const mesh = new THREE.Group();
@@ -3325,8 +3631,17 @@ function updatePlayer(m) {
     mesh.add(model);
     mesh.position.set(m.x, m.y, m.z);
     scene.add(mesh);
-    p = { mesh, model, char: m.c, hat: undefined, target: new THREE.Vector3() };
+    p = { mesh, model, char: m.c, hat: undefined, target: new THREE.Vector3(), name: "", label: null, bubble: null, bubbleTimer: 0 };
     others.set(m.id, p);
+  }
+  // Name tag floating above their head
+  const nm = cleanName(m.n || "") || "Player";
+  if (p.name !== nm) {
+    const first = p.name === "";
+    p.name = nm;
+    if (p.label) redrawNameSprite(p.label, nm);
+    else { p.label = makeNameSprite(nm); p.label.position.set(0, 4.4, 0); p.mesh.add(p.label); }
+    if (first) chatAdd("", nm + " joined", "system");
   }
   const hatId = (typeof m.h === "string" && Object.prototype.hasOwnProperty.call(HATS, m.h)) ? m.h : null;
   if (p.hat !== hatId) { showHat(p, hatId); p.hat = hatId; }
@@ -3334,6 +3649,28 @@ function updatePlayer(m) {
   p.turn = m.r;
   p.seen = Date.now();
 }
+
+const chatSeen = new Map();   // sender id -> when their last message arrived (anti-spam)
+function onChat(m) {
+  if (m.id === myId) return;
+  const name = cleanName(m.n || "") || "Player";
+  if (chatIsBlocked(name)) return;
+  const now = Date.now();
+  if (now - (chatSeen.get(m.id) || 0) < 400) return;
+  chatSeen.set(m.id, now);
+  const text = filterText(String(m.chat).replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 120));
+  if (!text) return;
+  chatAdd(name, text, "them");
+  const p = others.get(m.id);
+  if (p) showBubbleOn(p.mesh, text, 6.1, p);
+}
+
+// The game's chat box calls this; it goes to whoever is in my current room (encrypted in private rooms)
+window.gizmoSendChat = text => {
+  if (!client || !client.connected) return false;
+  send(room, { id: myId, n: playerName, chat: text });
+  return true;
+};
 
 function showStatus() {
   $("mpStatus").textContent = `In ${room.name} (${others.size + 1} online)`;
@@ -3455,7 +3792,8 @@ async function moveTo(next) {
     client.subscribe(next.topic);
   }
   room = next;
-  [...others.keys()].forEach(removePlayer);
+  [...others.keys()].forEach(id => removePlayer(id, true));
+  chatAdd("", "Joined room: " + room.name, "system");
   showStatus();
   sendState();
 }
