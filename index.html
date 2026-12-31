@@ -2300,6 +2300,12 @@ function cleanText(t, max) {
 function newLevelId() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
+function storedPayloads() {
+  try { return JSON.parse(localStorage.getItem("gizmo64-published-payloads") || "{}") || {}; } catch(e) { return {}; }
+}
+function saveStoredPayloads(obj) {
+  try { localStorage.setItem("gizmo64-published-payloads", JSON.stringify(obj)); } catch(e) {}
+}
 function myLevelIds() {
   try { return JSON.parse(localStorage.getItem("gizmo64-my-levels") || "[]"); } catch(e) { return []; }
 }
@@ -2309,7 +2315,7 @@ function saveMyLevelIds(ids) {
 
 function publishLevel() {
   const net = window.gizmoLevels;
-  if(!net || !net.ready()) { showMessage("CAN\u2019T REACH THE LEVEL SERVER", 2200); return; }
+  if(!net) { showMessage("LEVELS NEED MULTIPLAYER, WHICH DIDN\u2019T LOAD", 2600); return; }
   const objs = levelData.objects;
   if(!objs.some(o => o.t === "p") || !objs.some(o => o.t === "start") || !objs.some(o => o.t === "goal")) {
     showMessage("YOUR LEVEL NEEDS A BLOCK, A START AND A GOAL", 2600);
@@ -2340,12 +2346,15 @@ function publishLevel() {
   const payload = JSON.stringify({ v:1, name, author, time:Date.now(), level:levelData });
   if(payload.length > 40000) { showMessage("LEVEL IS TOO BIG TO PUBLISH", 2200); return; }
 
-  net.publish(id, payload);
+  const stored = storedPayloads();           // my own copy: re-published every time I connect
+  stored[id] = payload;
+  saveStoredPayloads(stored);
+  const sent = net.publish(id, payload);
   try { localStorage.setItem("gizmo64-published", JSON.stringify({id, name})); } catch(e) {}
   const mine = myLevelIds();
   if(!mine.includes(id)) { mine.push(id); saveMyLevelIds(mine); }
   playCoinSound();
-  showMessage("LEVEL PUBLISHED! EVERYONE CAN PLAY IT", 2600);
+  showMessage(sent > 0 ? "LEVEL PUBLISHED! EVERYONE CAN PLAY IT" : "SAVED. IT PUBLISHES AS SOON AS YOU\u2019RE CONNECTED", 3000);
 }
 document.getElementById("edPublish").addEventListener("click", publishLevel);
 
@@ -2375,19 +2384,23 @@ let levelsOpen = false;
 let levelsMessage = "Looking for levels...";
 
 function onLevelMessage(id, text) {
-  if(text === "") publishedLevels.delete(id);            // empty message = the author unpublished it
-  else {
+  if(text === "") {
+    if(!storedPayloads()[id]) publishedLevels.delete(id);    // the author unpublished it (my own levels stay)
+  } else {
     const entry = parseLevelEntry(id, text);
-    if(entry) publishedLevels.set(id, entry);
+    const old = publishedLevels.get(id);
+    if(entry && (!old || entry.time >= old.time)) publishedLevels.set(id, entry);
   }
   if(levelsOpen) renderLevels();
 }
 
 function renderLevels() {
   const entries = [...publishedLevels.values()].sort((a, b) => b.time - a.time).slice(0, 60);
-  document.getElementById("levelsStatus").textContent = entries.length
+  const net = window.gizmoLevels;
+  const st = net ? net.status() : { connected: 0, total: 0 };
+  document.getElementById("levelsStatus").textContent = (entries.length
     ? entries.length + (entries.length === 1 ? " level" : " levels")
-    : levelsMessage;
+    : levelsMessage) + "  (level servers connected: " + st.connected + "/" + st.total + ")";
   levelsList.innerHTML = "";
   const mine = myLevelIds();
   for(const e of entries) {
@@ -2428,20 +2441,30 @@ function renderLevels() {
 function startListeningForLevels() {
   const net = window.gizmoLevels;
   publishedLevels.clear();
-  if(!net || !net.ready()) {
-    levelsMessage = "Can\u2019t reach the level server. Check your connection, or an ad blocker may be blocking it.";
-    renderLevels();
-    return;
+  const mine = storedPayloads();                  // levels I published show up immediately
+  for(const id in mine) {
+    const entry = parseLevelEntry(id, mine[id]);
+    if(entry) publishedLevels.set(id, entry);
   }
   levelsMessage = "Looking for levels...";
   renderLevels();
+  if(!net) {
+    levelsMessage = "Levels need multiplayer, which didn\u2019t load.";
+    renderLevels();
+    return;
+  }
   net.listen(onLevelMessage);
   setTimeout(() => {
-    if(levelsOpen && publishedLevels.size === 0) {
-      levelsMessage = "No levels have been published yet. Be the first with CREATE LEVEL!";
-      renderLevels();
-    }
-  }, 3500);
+    if(!levelsOpen) return;
+    renderLevels();                               // refresh the server count
+  }, 1500);
+  setTimeout(() => {
+    if(!levelsOpen || publishedLevels.size > 0) return;
+    levelsMessage = net.status().connected === 0
+      ? "Can\u2019t reach the level servers. Check your connection, or an ad blocker may be blocking them."
+      : "No levels have been published yet. Be the first with CREATE LEVEL!";
+    renderLevels();
+  }, 4500);
 }
 
 function openLevels() {
@@ -2472,6 +2495,14 @@ levelsList.addEventListener("click", e => {
     beginPlay(entry.level, false, entry.name);
   } else if(btn.dataset.action === "remove") {
     if(window.gizmoLevels) window.gizmoLevels.unpublish(id);
+    const stored = storedPayloads();
+    delete stored[id];
+    saveStoredPayloads(stored);
+    try {                                         // make sure every relay forgets it, even ones I'm not connected to right now
+      const pending = JSON.parse(localStorage.getItem("gizmo64-pending-unpublish") || "[]");
+      pending.push(id);
+      localStorage.setItem("gizmo64-pending-unpublish", JSON.stringify(pending.slice(-50)));
+    } catch(err) {}
     saveMyLevelIds(myLevelIds().filter(x => x !== id));
     publishedLevels.delete(id);
     try {
@@ -3360,13 +3391,61 @@ if (client) {
   showOffline();
 }
 
-// Used by the game's level browser and PUBLISH button
+// Used by the game's level browser and PUBLISH button.
+// Levels get their own connections to two free public relays, so one relay being down or forgetting
+// a level doesn't lose it. Authors' devices also keep a copy and re-publish it whenever they connect.
+const LEVEL_BROKERS = [BROKER, "wss://broker.hivemq.com:8884/mqtt"];
+const levelClients = [];
+let levelHandler = null;
+
+function readJson(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key) || "null") || fallback; } catch (e) { return fallback; }
+}
+function pushOwnLevels(c) {
+  const mine = readJson("gizmo64-published-payloads", {});
+  for (const id in mine) c.publish(LEVELS_PREFIX + id, mine[id], { retain: true, qos: 1 });
+  for (const id of readJson("gizmo64-pending-unpublish", [])) c.publish(LEVELS_PREFIX + id, "", { retain: true, qos: 1 });
+}
+function connectLevelClients() {
+  if (levelClients.length) return;
+  for (const url of LEVEL_BROKERS) {
+    let c;
+    try { c = mqtt.connect(url, { reconnectPeriod: 5000 }); } catch (e) { continue; }
+    c.on("error", () => {});                   // a blocked or down relay must never break the game
+    c.on("connect", () => {
+      pushOwnLevels(c);
+      if (levelHandler) c.subscribe(LEVELS_PREFIX + "#", { qos: 1 });
+    });
+    c.on("message", (topic, raw) => {
+      if (levelHandler && topic.startsWith(LEVELS_PREFIX)) levelHandler(topic.slice(LEVELS_PREFIX.length), raw.toString());
+    });
+    levelClients.push(c);
+  }
+}
+setInterval(() => levelClients.forEach(c => { if (c.connected) pushOwnLevels(c); }), 10 * 60 * 1000);
+if (Object.keys(readJson("gizmo64-published-payloads", {})).length) connectLevelClients();   // keep my levels alive
+
 window.gizmoLevels = {
-  ready: () => !!(client && client.connected),
-  publish: (id, json) => { if (client && client.connected) client.publish(LEVELS_PREFIX + id, json, { retain: true, qos: 1 }); },
-  unpublish: id => { if (client && client.connected) client.publish(LEVELS_PREFIX + id, "", { retain: true, qos: 1 }); },
-  listen: cb => { levelListener = cb; if (client && client.connected) client.subscribe(LEVELS_PREFIX + "#", { qos: 1 }); },
-  unlisten: () => { levelListener = null; if (client && client.connected) client.unsubscribe(LEVELS_PREFIX + "#"); }
+  status: () => ({ connected: levelClients.filter(c => c.connected).length, total: LEVEL_BROKERS.length }),
+  publish: (id, json) => {                     // returns how many relays got it right now
+    connectLevelClients();
+    let sent = 0;
+    levelClients.forEach(c => { if (c.connected) { c.publish(LEVELS_PREFIX + id, json, { retain: true, qos: 1 }); sent++; } });
+    return sent;
+  },
+  unpublish: id => {
+    connectLevelClients();
+    levelClients.forEach(c => { if (c.connected) c.publish(LEVELS_PREFIX + id, "", { retain: true, qos: 1 }); });
+  },
+  listen: cb => {
+    levelHandler = cb;
+    connectLevelClients();
+    levelClients.forEach(c => { if (c.connected) c.subscribe(LEVELS_PREFIX + "#", { qos: 1 }); });
+  },
+  unlisten: () => {
+    levelHandler = null;
+    levelClients.forEach(c => { if (c.connected) c.unsubscribe(LEVELS_PREFIX + "#"); });
+  }
 };
 
 async function moveTo(next) {
