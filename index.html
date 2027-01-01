@@ -190,6 +190,23 @@ body.playingCustom #editBackBtn { display:block; }
 body.touch #chatButton { display:block; }
 body.touch #chatBox { top:178px; bottom:auto; left:12px; }
 body.touch.editing #chatButton { display:none; }
+
+/* ===== DRY DUNE DESERT / RACE CAR ===== */
+#raceHud { position:absolute; top:112px; left:50%; transform:translateX(-50%); z-index:8; display:none; text-align:center; color:#fff; font-weight:bold; font-size:22px; text-shadow:3px 3px #333; pointer-events:none; white-space:nowrap; }
+#raceHud small { display:block; font-size:12px; opacity:.85; text-shadow:1px 1px #000; }
+#driveBtns { position:absolute; top:70px; left:50%; transform:translateX(-50%); z-index:9; display:none; gap:8px; }
+.driveBtn { padding:8px 14px; border:0; border-radius:12px; background:rgba(20,20,30,.72); color:#fff; font:bold 14px Arial; cursor:pointer; }
+body.driving #raceHud { display:block; }
+body.driving #driveBtns { display:flex; }
+body.driving #createButton, body.driving #levelsButton, body.driving #help { display:none; }
+body.driving #btnRun, body.driving #btnLong, body.driving #btnDive, body.driving #btnAct { display:none !important; }
+#raceOverlay { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(20,30,60,.55); }
+#raceOverlay.open { display:flex; }
+#racePanel { width:min(440px, calc(100vw - 32px)); background:#fff6d6; border:5px solid #78421e; border-radius:18px; box-shadow:0 8px 0 #4d2a12; padding:22px; color:#4d2a12; text-align:center; }
+#racePanel h2 { margin:0 0 10px; font-size:28px; color:#c2571a; }
+#racePanel p { margin:0 0 14px; font-size:16px; }
+#raceButtons { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+#raceButtons .hatBtn { font-size:16px; padding:10px 18px; }
 </style>
 </head>
 <body>
@@ -263,6 +280,21 @@ UP / DOWN ARROWS - Camera Height
 </div>
 <div id="shopPrompt">Press B to visit Rufus’s Hat Shop</div>
 
+<div id="raceHud"></div>
+<div id="driveBtns">
+  <button class="driveBtn" id="driveReset">RESTART RACE</button>
+  <button class="driveBtn" id="driveOut">GET OUT</button>
+</div>
+<div id="raceOverlay">
+  <div id="racePanel" role="dialog" aria-modal="true" aria-labelledby="raceTitle">
+    <h2 id="raceTitle">RACE COMPLETE!</h2>
+    <p id="raceText"></p>
+    <div id="raceButtons">
+      <button class="hatBtn" id="raceAgain">Race again</button>
+      <button class="hatBtn unequip" id="raceOut">Get out of the car</button>
+    </div>
+  </div>
+</div>
 <div id="chatBox">
   <div id="chatLog"></div>
   <div id="chatInputRow">
@@ -348,7 +380,7 @@ UP / DOWN ARROWS - Camera Height
 <div id="portalOverlay">
   <div id="portalPanel" role="dialog" aria-modal="true" aria-labelledby="portalTitle">
     <h2 id="portalTitle">All 35 turnips collected!</h2>
-    <p>A plain wooden chair has appeared near the start. Sit in it and it will spin you away to <b>Cotton Candy Clouds</b>.</p>
+    <p id="portalText">A plain wooden chair has appeared near the start. Sit in it and it will spin you away to <b>Cotton Candy Clouds</b>.</p>
     <div id="portalButtons">
       <button class="hatBtn" id="portalGo">Sit in the chair</button>
       <button class="hatBtn unequip" id="portalStay">Not yet</button>
@@ -653,7 +685,7 @@ document.querySelectorAll(".charCard").forEach(card => {
   });
 });
 window.addEventListener("keydown", e => {
-  if(e.code === "Escape" && settingsOpen) { if(shopOpen) closeShop(); else if(portalOpen) closePortalDialog(); else if(rewardOpen) goHomeFromParkour(); else if(customOpen) customBackToEditor(); else if(levelsOpen) closeLevels(); else closeSettings(); }
+  if(e.code === "Escape" && settingsOpen) { if(shopOpen) closeShop(); else if(portalOpen) closePortalDialog(); else if(rewardOpen) goHomeFromParkour(); else if(customOpen) customBackToEditor(); else if(levelsOpen) closeLevels(); else if(raceOpen) closeRaceDialog(); else closeSettings(); }
 });
 
 // ===== TURNIPS =====
@@ -1161,9 +1193,9 @@ let nearPortal = null;                               // "toClouds", "toIsland" o
 try { cloudsUnlocked = localStorage.getItem("gizmo64-clouds") === "1"; } catch(e) {}
 
 function setSky(level) {
-  const c = level === 2 ? 0xffd1ec : (level === 3 ? 0xffa66b : (level === 4 ? 0xbfe3ff : 0x87ceeb));
+  const c = level === 2 ? 0xffd1ec : (level === 3 ? 0xffa66b : (level === 4 ? 0xbfe3ff : (level === 5 ? 0xf7dba6 : 0x87ceeb)));
   scene.background = new THREE.Color(c);
-  scene.fog = level === 4 ? new THREE.Fog(c,120,200) : new THREE.Fog(c,45,110);
+  scene.fog = level === 4 ? new THREE.Fog(c,120,200) : (level === 5 ? new THREE.Fog(c,90,200) : new THREE.Fog(c,45,110));
 }
 
 // An ordinary wooden chair. The backrest is on the -z side, so whoever sits faces +z.
@@ -1311,6 +1343,7 @@ function updateTurnipHud() {
     if(editorMode) { label = "OBJECTS"; value = levelData.objects.length; max = ED_MAX_OBJECTS; }
     else { label = "CUSTOM TURNIPS"; value = customCollected; max = customTurnipTotal; }
   }
+  if(currentLevel === 5) { label = "LAP"; value = driving ? Math.min(race.lap + 1, RACE_LAPS) : 0; max = RACE_LAPS; }
   document.getElementById("turnipLabel").textContent = label;
   document.getElementById("score").textContent = value;
   document.getElementById("scoreMax").textContent = max;
@@ -1341,6 +1374,7 @@ function teleportTo(level, text, spot) {
   if(spot) gizmo.position.set(spot.x, spot.y, spot.z);
   else if(level === 2) gizmo.position.set(CLOUD_X, CLOUD_Y+1.05, CLOUD_Z-1.5);
   else if(level === 3) gizmo.position.set(parkourStart.x, parkourStart.y, parkourStart.z);
+  else if(level === 5) gizmo.position.set(DESERT_X, 0, DESERT_Z + TRACK_R + 8);
   else gizmo.position.set(PORTAL_X, 0, PORTAL_Z+3.5);
 
   setSky(level);
@@ -1388,7 +1422,7 @@ function playSpinSound() {
 }
 
 function startSitting(dest) {
-  const chair = dest === "toClouds" ? chairToClouds : (dest === "toHouse" ? parkourChair : chairToIsland);
+  const chair = ({ toClouds:chairToClouds, toHouse:parkourChair, toDesert:chairToDesert, fromDesert:chairFromDesert })[dest] || chairToIsland;
   if(!chair) return;
   clearMoveTarget();
   velocity.set(0,0,0);
@@ -1424,6 +1458,7 @@ function updateSitting(dt, frame) {
     c.position.y = s.baseY;
     flashScreen();
     if(s.dest === "toHouse") teleportTo(1, "BACK ON THE ISLAND!", HOUSE_EXIT);
+    else if(s.dest === "toDesert") { teleportTo(5, "DRY DUNE DESERT!"); startDriving(true); }
     else teleportTo(s.dest === "toClouds" ? 2 : 1);
   }
 }
@@ -1440,7 +1475,15 @@ function flashScreen() {
 // Dialog that appears when all 35 turnips are collected
 const portalOverlay = document.getElementById("portalOverlay");
 
-function openPortalDialog() {
+function openPortalDialog(kind) {
+  portalKind = kind || "clouds";
+  if(portalKind === "desert") {
+    document.getElementById("portalTitle").textContent = "All 20 candy turnips collected!";
+    document.getElementById("portalText").innerHTML = "Another plain wooden chair has appeared on the starting cloud. Sit in it and it will spin you away to <b>Dry Dune Desert</b>, where a race car is waiting.";
+  } else {
+    document.getElementById("portalTitle").textContent = "All 35 turnips collected!";
+    document.getElementById("portalText").innerHTML = "A plain wooden chair has appeared near the start. Sit in it and it will spin you away to <b>Cotton Candy Clouds</b>.";
+  }
   settingsOpen = true;            // pauses the game controls
   portalOpen = true;
   for(const k in keys) keys[k] = false;
@@ -1457,7 +1500,7 @@ function closePortalDialog() {
 
 document.getElementById("portalGo").addEventListener("click", () => {
   closePortalDialog();
-  startSitting("toClouds");
+  startSitting(portalKind === "desert" ? "toDesert" : "toClouds");
 });
 document.getElementById("portalStay").addEventListener("click", closePortalDialog);
 
@@ -1756,7 +1799,10 @@ function tapButton(id, action) {
   const el = document.getElementById(id);
   el.addEventListener("pointerdown", e => { e.preventDefault(); action(el); });
 }
-tapButton("btnJump", () => { pressKey("Space"); setTimeout(() => releaseKey("Space"), 80); });
+tapButton("btnJump", () => { pressKey("Space"); if(!driving) setTimeout(() => releaseKey("Space"), 80); });
+for(const ev of ["pointerup", "pointercancel", "pointerleave"]) {      // while driving, JUMP becomes a held DRIFT button
+  document.getElementById("btnJump").addEventListener(ev, () => { if(driving) releaseKey("Space"); });
+}
 tapButton("btnRun", el => {
   runOn = !runOn;
   el.classList.toggle("active", runOn);
@@ -1818,10 +1864,10 @@ function updateTouchUI() {
   document.getElementById("btnDive").style.display = packy ? "flex" : "none";
   const act = document.getElementById("btnAct");
   act.style.display = ((nearShop || nearPortal) && !sitState) ? "flex" : "none";
-  act.textContent = nearShop ? "SHOP" : "SIT";
+  act.textContent = nearShop ? "SHOP" : (nearPortal === "toCar" ? "DRIVE" : "SIT");
   if(runOn) keys.ShiftLeft = true;
   const pp = document.getElementById("portalPrompt");
-  pp.textContent = pp.textContent.replace("Press T to", "Tap SIT to");
+  pp.textContent = pp.textContent.replace("Press T to get in", "Tap DRIVE to get in").replace("Press T to", "Tap SIT to");
 }
 
 // ===== LEVEL EDITOR =====
@@ -2814,6 +2860,501 @@ window.addEventListener("keydown", e => {
 
 chatAdd("", "Welcome, " + playerName + "! Press Enter to chat. You can change your username in Settings.", "system");
 
+// ===== DRY DUNE DESERT + RACE CAR =====
+const DESERT_X = 1200, DESERT_Z = 0;          // far from every other level
+const TRACK_R = 80, TRACK_W = 18;             // the oval race track (a ring, 18 wide)
+const DESERT_LIMIT = 125;                     // the playable desert is a disc this big
+const RACE_LAPS = 3;
+const CLOUD_DESERT_DX = 2.6;                  // the desert chair sits beside the island chair on the starting cloud
+
+let desertUnlocked = false;
+try { desertUnlocked = localStorage.getItem("gizmo64-desert") === "1"; } catch(e) {}
+let driving = false;
+let portalKind = "clouds";
+let raceOpen = false;
+
+// A second wooden chair on the starting cloud, shown once all 20 candy turnips are collected
+const chairToDesert = buildChair();
+chairToDesert.position.set(CLOUD_X + CLOUD_DESERT_DX, CLOUD_Y + .5, CLOUD_PORTAL_Z);
+chairToDesert.visible = desertUnlocked;
+cloudLevel.add(chairToDesert);
+
+function unlockDesert() {
+  desertUnlocked = true;
+  chairToDesert.visible = true;
+  try { localStorage.setItem("gizmo64-desert", "1"); } catch(e) {}
+  playUnlockSound();
+  setTimeout(() => { if(!settingsOpen && currentLevel === 2) openPortalDialog("desert"); }, 1400);
+}
+
+// ----- The desert -----
+const desert = new THREE.Group();
+scene.add(desert);
+function desertMat(c) { return new THREE.MeshBasicMaterial({color:c}); }
+
+const sand = new THREE.Mesh(new THREE.BoxGeometry(520,2,520), desertMat(0xe8c170));
+sand.position.set(DESERT_X, -1, DESERT_Z);
+desert.add(sand);
+
+for(let i=0;i<18;i++) {                                   // big dunes around the edge
+  const a = Math.random()*Math.PI*2, r = 150 + Math.random()*90, size = 22 + Math.random()*20;
+  const dune = new THREE.Mesh(new THREE.SphereGeometry(1,16,10), desertMat([0xdcb462, 0xf0cf8a, 0xe2bb6c][i % 3]));
+  dune.scale.set(size, size*.22, size);
+  dune.position.set(DESERT_X + Math.cos(a)*r, -.5, DESERT_Z + Math.sin(a)*r);
+  desert.add(dune);
+}
+for(let i=0;i<7;i++) {                                    // red rock mesas in the distance
+  const a = Math.random()*Math.PI*2, r = 190 + Math.random()*40, h = 25 + Math.random()*25;
+  const mesa = new THREE.Mesh(new THREE.BoxGeometry(18+Math.random()*14, h, 18+Math.random()*14), desertMat(0xc0703a));
+  mesa.position.set(DESERT_X + Math.cos(a)*r, h/2 - 1, DESERT_Z + Math.sin(a)*r);
+  desert.add(mesa);
+}
+
+// The track: a grey ring with red and white curbs, a dashed centre line and a checkered start line
+const track = new THREE.Mesh(new THREE.RingGeometry(TRACK_R - TRACK_W/2, TRACK_R + TRACK_W/2, 96), desertMat(0x5c5c66));
+track.rotation.x = -Math.PI/2;
+track.position.set(DESERT_X, .06, DESERT_Z);
+desert.add(track);
+
+for(const edge of [TRACK_R - TRACK_W/2, TRACK_R + TRACK_W/2]) {
+  const n = 64;
+  for(let i=0;i<n;i++) {
+    const curb = new THREE.Mesh(
+      new THREE.RingGeometry(edge - .7, edge + .7, 3, 1, i/n*Math.PI*2, Math.PI*2/n),
+      desertMat(i % 2 ? 0xffffff : 0xe63946)
+    );
+    curb.rotation.x = -Math.PI/2;
+    curb.position.set(DESERT_X, .08, DESERT_Z);
+    desert.add(curb);
+  }
+}
+for(let i=0;i<48;i++) {
+  const phi = i/48*Math.PI*2;
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(.5,.02,3), desertMat(0xffffff));
+  dash.position.set(DESERT_X + Math.cos(phi)*TRACK_R, .09, DESERT_Z + Math.sin(phi)*TRACK_R);
+  dash.rotation.y = -phi;                                 // long side follows the track
+  desert.add(dash);
+}
+
+const checkCanvas = document.createElement("canvas");
+checkCanvas.width = 64;
+checkCanvas.height = 384;
+const checkCtx = checkCanvas.getContext("2d");
+for(let row=0;row<12;row++) {
+  for(let col=0;col<2;col++) {
+    checkCtx.fillStyle = (row + col) % 2 ? "#ffffff" : "#111111";
+    checkCtx.fillRect(col*32, row*32, 32, 32);
+  }
+}
+const checkTexture = new THREE.CanvasTexture(checkCanvas);
+checkTexture.magFilter = THREE.NearestFilter;
+const startLine = new THREE.Mesh(new THREE.PlaneGeometry(3, TRACK_W), new THREE.MeshBasicMaterial({map:checkTexture}));
+startLine.rotation.x = -Math.PI/2;
+startLine.position.set(DESERT_X, .1, DESERT_Z + TRACK_R);
+desert.add(startLine);
+
+// Banner over the start line
+for(const side of [-1, 1]) {
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,7,8), desertMat(0x444444));
+  post.position.set(DESERT_X, 3.5, DESERT_Z + TRACK_R + side*(TRACK_W/2 + 1));
+  desert.add(post);
+}
+const bannerBar = new THREE.Mesh(new THREE.BoxGeometry(.7,.8,TRACK_W + 2.4), desertMat(0x222222));
+bannerBar.position.set(DESERT_X, 7.2, DESERT_Z + TRACK_R);
+desert.add(bannerBar);
+const bannerSign = signMesh("START / FINISH", 9, "#c2571a", 40);
+bannerSign.rotation.y = Math.PI/2;                        // faces the cars as they come round
+bannerSign.position.set(DESERT_X + .5, 6.2, DESERT_Z + TRACK_R);
+desert.add(bannerSign);
+
+// Boost pads on the track
+const boostPads = [];
+for(const phi of [0.6, 2.4, 3.9, 5.3]) {
+  const pad = new THREE.Group();
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(4,.05,6), desertMat(0xffd23c));
+  pad.add(plate);
+  for(let i=-1;i<=1;i++) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(3.2,.06,.5), desertMat(0xff7a1a));
+    stripe.position.set(0,.01,i*1.8);
+    pad.add(stripe);
+  }
+  pad.position.set(DESERT_X + Math.cos(phi)*TRACK_R, .12, DESERT_Z + Math.sin(phi)*TRACK_R);
+  pad.rotation.y = -phi;
+  desert.add(pad);
+  boostPads.push({ x:pad.position.x, z:pad.position.z });
+}
+
+// Cacti and rocks you can bump into
+const kartObstacles = [];
+function farFromStart(x, z) { return Math.hypot(x - DESERT_X, z - (DESERT_Z + TRACK_R)) > 22; }
+function addCactus(x, z) {
+  const g = new THREE.Group();
+  const green = desertMat(0x2f8f3a);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.5,.6,3.4,8), green);
+  trunk.position.y = 1.7;
+  g.add(trunk);
+  for(const side of [-1, 1]) {
+    const link = new THREE.Mesh(new THREE.BoxGeometry(.9,.4,.5), green);
+    link.position.set(side*.6, 1.7, 0);
+    g.add(link);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(.5,1.4,.5), green);
+    arm.position.set(side*1.0, 2.3, 0);
+    g.add(arm);
+  }
+  g.position.set(x, 0, z);
+  desert.add(g);
+  kartObstacles.push({ x, z, r:1.0 });
+}
+function addRock(x, z, size) {
+  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), desertMat(0x8b7355));
+  rock.scale.set(size, size*.7, size);
+  rock.position.set(x, size*.4, z);
+  desert.add(rock);
+  kartObstacles.push({ x, z, r:size*.9 });
+}
+function randomDesertSpot() {                              // outside the track, or inside the infield
+  const inside = Math.random() < .35;
+  const a = Math.random()*Math.PI*2;
+  const r = inside ? 10 + Math.random()*45 : 99 + Math.random()*20;
+  return [DESERT_X + Math.cos(a)*r, DESERT_Z + Math.sin(a)*r];
+}
+for(let i=0;i<22;i++) {
+  const [x, z] = randomDesertSpot();
+  if(farFromStart(x, z)) addCactus(x, z);
+}
+for(let i=0;i<16;i++) {
+  const [x, z] = randomDesertSpot();
+  if(farFromStart(x, z)) addRock(x, z, 1.2 + Math.random()*1.4);
+}
+
+// A wooden chair back to the island, in the pit area by the start line
+const chairFromDesert = buildChair();
+chairFromDesert.position.set(DESERT_X + 10, 0, DESERT_Z + TRACK_R + 16);
+desert.add(chairFromDesert);
+const pitSign = signMesh("CHAIR HOME", 3.2, "#6b3e1c", 38);
+pitSign.position.set(DESERT_X + 10, 3.6, DESERT_Z + TRACK_R + 16);
+pitSign.rotation.y = Math.PI;                              // faces the track
+desert.add(pitSign);
+
+// ----- The race car -----
+const kart = {
+  x:DESERT_X, z:DESERT_Z + TRACK_R, y:0, vy:0, heading:Math.PI/2, v:0,
+  drift:0, driftTime:0, slide:0, boost:0, hopping:false, prevSpace:false, padCool:0, bumpCool:0
+};
+const kartGroup = new THREE.Group();
+const kartBody = new THREE.Group();
+kartGroup.add(kartBody);
+desert.add(kartGroup);
+
+function kartPart(geo, color, x, y, z) {
+  const m = new THREE.Mesh(geo, desertMat(color));
+  m.position.set(x,y,z);
+  kartBody.add(m);
+  return m;
+}
+kartPart(new THREE.BoxGeometry(1.9,.5,3.6), 0xe63946, 0,.55,0);                 // chassis (the nose is toward -z)
+kartPart(new THREE.BoxGeometry(1.5,.35,1.2), 0xc92a37, 0,.85,-1.3);             // hood
+kartPart(new THREE.BoxGeometry(.4,.02,3.4), 0xffffff, 0,.82,0);                  // racing stripe
+kartPart(new THREE.BoxGeometry(1.3,.25,1.3), 0x333340, 0,.95,.3);                // seat
+kartPart(new THREE.BoxGeometry(.12,.7,.12), 0x222222, -.8,1.15,1.6);             // spoiler posts
+kartPart(new THREE.BoxGeometry(.12,.7,.12), 0x222222, .8,1.15,1.6);
+kartPart(new THREE.BoxGeometry(2.3,.12,.55), 0x222222, 0,1.55,1.65);             // spoiler wing
+kartPart(new THREE.BoxGeometry(.3,.2,.1), 0xfff2a8, -.6,.65,-1.82);              // headlights
+kartPart(new THREE.BoxGeometry(.3,.2,.1), 0xfff2a8, .6,.65,-1.82);
+for(const wx of [-1.1, 1.1]) {
+  for(const wz of [-1.15, 1.15]) {
+    const wheel = kartPart(new THREE.CylinderGeometry(.5,.5,.45,14), 0x1a1a1a, wx,.5,wz);
+    wheel.rotation.z = Math.PI/2;
+    kartPart(new THREE.CylinderGeometry(.22,.22,.47,8), 0xbbbbbb, wx,.5,wz).rotation.z = Math.PI/2;
+  }
+}
+const kartFlames = [-.5, .5].map(x => {                    // boost flames out the back
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(.25,1.3,8), desertMat(0xff9a1a));
+  flame.rotation.x = Math.PI/2;
+  flame.position.set(x,.7,2.4);
+  flame.visible = false;
+  kartBody.add(flame);
+  return flame;
+});
+const kartSparks = [-1.1, 1.1].map(x => {                  // drift sparks at the back wheels
+  const spark = new THREE.Mesh(new THREE.SphereGeometry(.28,8,6), new THREE.MeshBasicMaterial({color:0xffffff}));
+  spark.position.set(x,.3,1.5);
+  spark.visible = false;
+  kartBody.add(spark);
+  return spark;
+});
+
+function placeKart() {
+  kartGroup.position.set(kart.x, kart.y, kart.z);
+  kartGroup.rotation.y = kart.heading;
+  kartBody.rotation.y = kart.slide;
+}
+placeKart();
+
+// ----- Race state, engine sound -----
+const race = { lap:0, progress:0, lastPhi:null, time:0, started:false, done:false };
+const raceHud = document.getElementById("raceHud");
+let engine = null;
+
+function fmtTime(t) {
+  const m = Math.floor(t/60), sec = t - m*60;
+  return m + ":" + (sec < 10 ? "0" : "") + sec.toFixed(1);
+}
+function wrapAngle(a) { return Math.atan2(Math.sin(a), Math.cos(a)); }
+
+function startEngine() {
+  const ac = getSfx();
+  if(!ac || engine) return;
+  const osc = ac.createOscillator();
+  osc.type = "sawtooth";
+  const filter = ac.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 500;
+  const gain = ac.createGain();
+  gain.gain.value = .035;
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(ac.destination);
+  osc.start();
+  engine = { osc };
+}
+function stopEngine() {
+  if(engine) { try { engine.osc.stop(); } catch(e) {} engine = null; }
+}
+
+function resetRace() {
+  kart.x = DESERT_X; kart.z = DESERT_Z + TRACK_R; kart.y = 0; kart.vy = 0;
+  kart.heading = Math.PI/2; kart.v = 0;
+  kart.drift = 0; kart.driftTime = 0; kart.slide = 0; kart.boost = 0;
+  kart.hopping = false; kart.padCool = 0;
+  race.lap = 0; race.progress = 0; race.lastPhi = null; race.time = 0; race.started = false; race.done = false;
+  cameraAngle = kart.heading;
+  placeKart();
+  camera.position.set(kart.x + Math.sin(cameraAngle)*9, 4.5, kart.z + Math.cos(cameraAngle)*9);
+  updateTurnipHud();
+}
+
+function startDriving(reset) {
+  if(driving) return;
+  driving = true;
+  if(reset) resetRace();
+  clearMoveTarget();
+  velocity.set(0,0,0);
+  verticalVelocity = 0;
+  jumpCount = 0;
+  longJumping = false;
+  diveState = 0;
+  slideTimer = 0;
+  document.body.classList.add("driving");
+  document.getElementById("btnJump").textContent = "DRIFT";
+  for(const id of ["portalPrompt", "shopPrompt", "npcBubble"]) document.getElementById(id).style.display = "none";
+  setPigPose(0);
+  CHARACTERS[currentCharacter].model.scale.y = .75;        // sit low in the seat
+  startEngine();
+  updateTurnipHud();
+  showMessage("GO! HOLD SPACE AND STEER TO DRIFT", 2500);
+}
+
+function stopDriving() {
+  if(!driving) return;
+  driving = false;
+  stopEngine();
+  document.body.classList.remove("driving");
+  document.getElementById("btnJump").textContent = "JUMP";
+  keys.Space = false;
+  camera.fov = 70;
+  camera.updateProjectionMatrix();
+  kartFlames.forEach(f => { f.visible = false; });
+  kartSparks.forEach(sp => { sp.visible = false; });
+  // step out next to the car, on its right side
+  gizmo.position.set(kart.x + Math.cos(kart.heading)*3.2, 0, kart.z - Math.sin(kart.heading)*3.2);
+  velocity.set(0,0,0);
+  verticalVelocity = 0;
+  jumpCount = 0;
+  updateTurnipHud();
+}
+
+function startBoost(seconds) {
+  kart.boost = Math.max(kart.boost, seconds);
+  playWhoosh(0, .45, .1);
+  playSfx({ type:"square", pts:[[0,300],[.25,900]], dur:.3, vol:.08 });
+}
+
+// ----- Driving: arcade steering with hop, drift and mini-turbo boosts -----
+function updateDriving(dt, frame) {
+  const locked = settingsOpen;                              // menus, chat and dialogs freeze your inputs; the car coasts
+  const accelIn = !locked && (keys.KeyW || keys.ArrowUp || joy.y < -.25);
+  const brakeIn = !locked && (keys.KeyS || keys.ArrowDown || joy.y > .25);
+  let steer = 0;
+  if(!locked) {
+    if(keys.KeyA || keys.ArrowLeft) steer += 1;
+    if(keys.KeyD || keys.ArrowRight) steer -= 1;
+    if(Math.abs(joy.x) > .15) steer -= joy.x;
+  }
+  steer = THREE.MathUtils.clamp(steer, -1, 1);
+  const driftHeld = !locked && !!keys.Space;
+
+  const dx = kart.x - DESERT_X, dz = kart.z - DESERT_Z;
+  const dist = Math.hypot(dx, dz);
+  const onTrack = Math.abs(dist - TRACK_R) < TRACK_W/2 + 1;
+
+  // Space: little hop. Keep holding it while steering to drift.
+  if(driftHeld && !kart.prevSpace) {
+    if(kart.y < .05) kart.vy = .17;
+    kart.hopping = true;
+  }
+  if(!driftHeld) kart.hopping = false;
+  kart.prevSpace = driftHeld;
+
+  if(kart.hopping && kart.drift === 0 && kart.v > .25 && Math.abs(steer) > .3) {
+    kart.drift = Math.sign(steer);
+    kart.driftTime = 0;
+  }
+  if(kart.drift !== 0) {
+    kart.driftTime += dt;
+    if(!driftHeld || kart.v < .2) {                        // let go of Space: the longer the drift, the bigger the boost
+      if(kart.v >= .2) {
+        if(kart.driftTime > 1.8) startBoost(1.3);
+        else if(kart.driftTime > .9) startBoost(.7);
+      }
+      kart.drift = 0;
+      kart.driftTime = 0;
+    }
+  }
+  if(kart.boost > 0) kart.boost -= dt;
+
+  // Speed
+  let top = onTrack ? .55 : .34;                            // sand slows you down
+  if(kart.boost > 0) top = .9;
+  if(accelIn) { if(kart.v < top) kart.v += (kart.boost > 0 ? .03 : .012)*frame; }
+  else if(!brakeIn) kart.v *= Math.pow(.985, frame);
+  if(brakeIn) {
+    if(kart.v > 0) kart.v = Math.max(0, kart.v - .03*frame);
+    else kart.v = Math.max(-.2, kart.v - .01*frame);
+  }
+  if(kart.boost > 0 && kart.v < top) kart.v = Math.min(top, kart.v + .03*frame);
+  if(kart.v > top) kart.v = Math.max(top, kart.v - .02*frame);
+  if(!onTrack) kart.v *= Math.pow(.992, frame);
+
+  // Steering
+  const speedFactor = Math.min(1, Math.abs(kart.v)/.3);
+  let turnAmount = steer, turnRate = .036;
+  if(kart.drift !== 0) { turnAmount = kart.drift*.6 + steer*.4; turnRate = .05; }
+  kart.heading += turnAmount * turnRate * speedFactor * (kart.v >= 0 ? 1 : -1) * frame;
+  const slideTarget = kart.drift !== 0 ? kart.drift*.45 : 0;
+  kart.slide += (slideTarget - kart.slide) * Math.min(1, .15*frame);
+
+  // Move
+  kart.x += -Math.sin(kart.heading) * kart.v * frame;
+  kart.z += -Math.cos(kart.heading) * kart.v * frame;
+
+  // Hop physics
+  kart.vy -= .012*frame;
+  kart.y += kart.vy*frame;
+  if(kart.y <= 0) { kart.y = 0; kart.vy = 0; }
+
+  // Desert edge and obstacles
+  kart.bumpCool -= dt;
+  const edgeDist = Math.hypot(kart.x - DESERT_X, kart.z - DESERT_Z);
+  if(edgeDist > DESERT_LIMIT) {
+    kart.x = DESERT_X + (kart.x - DESERT_X)/edgeDist*DESERT_LIMIT;
+    kart.z = DESERT_Z + (kart.z - DESERT_Z)/edgeDist*DESERT_LIMIT;
+    kart.v *= .5;
+  }
+  for(const o of kartObstacles) {
+    const ox = kart.x - o.x, oz = kart.z - o.z, od = Math.hypot(ox, oz), minDist = o.r + 1.6;
+    if(od < minDist && kart.y < 1.2) {
+      kart.x = o.x + ox/od*minDist;
+      kart.z = o.z + oz/od*minDist;
+      if(kart.v > .12) {
+        kart.v *= .45;
+        if(kart.bumpCool <= 0) { playSfx({ type:"square", pts:[[0,180],[.1,80]], dur:.12, vol:.12 }); kart.bumpCool = .3; }
+      }
+    }
+  }
+
+  // Boost pads
+  kart.padCool -= dt;
+  if(kart.padCool <= 0) {
+    for(const pad of boostPads) {
+      if(Math.hypot(kart.x - pad.x, kart.z - pad.z) < 3.2) { startBoost(1.0); kart.padCool = .6; break; }
+    }
+  }
+
+  // Laps: count the angle travelled around the track, so shortcuts across the middle don't count
+  const phi = Math.atan2(kart.z - DESERT_Z, kart.x - DESERT_X);
+  const nearTrack = Math.abs(edgeDist - TRACK_R) < TRACK_W/2 + 12;
+  if(race.lastPhi !== null && nearTrack) race.progress += wrapAngle(phi - race.lastPhi);
+  race.lastPhi = phi;
+  if(kart.v > .05) race.started = true;
+  if(race.started && !race.done) race.time += dt;
+  if(!race.done && race.progress >= (race.lap + 1)*Math.PI*2) {
+    race.lap++;
+    if(race.lap >= RACE_LAPS) finishRace();
+    else { showMessage("LAP " + (race.lap + 1) + " OF " + RACE_LAPS, 1500); updateTurnipHud(); }
+  }
+
+  // Look of the car and the driver
+  const sparkColor = kart.driftTime > 1.8 ? 0xff9a3c : (kart.driftTime > .9 ? 0x5cb8ff : 0xffffff);
+  kartSparks.forEach(sp => { sp.visible = kart.drift !== 0; sp.material.color.setHex(sparkColor); });
+  kartFlames.forEach(f => { f.visible = kart.boost > 0; f.scale.y = .8 + Math.random()*.5; });
+  kartBody.rotation.z = -steer*Math.min(1, kart.v/.5)*.06;
+  placeKart();
+  gizmo.position.set(kart.x, kart.y + .55, kart.z);
+  gizmo.rotation.y = kart.heading + kart.slide;
+
+  if(engine) engine.osc.frequency.value = 55 + Math.abs(kart.v)*260 + (kart.boost > 0 ? 40 : 0);
+
+  // HUD
+  raceHud.innerHTML = "LAP " + Math.min(race.lap + 1, RACE_LAPS) + "/" + RACE_LAPS + " &nbsp; " + fmtTime(race.time) +
+    " &nbsp; " + Math.round(Math.abs(kart.v)*200) + " km/h" +
+    "<small>W/S gas and brake, A/D steer, hold SPACE while steering to drift, let go for a boost</small>";
+
+  // Chase camera: swings round behind the car, wider and quicker when boosting
+  cameraAngle += wrapAngle(kart.heading - cameraAngle) * Math.min(1, (kart.drift !== 0 ? .05 : .1)*frame);
+  const back = 9 + Math.abs(kart.v)*4;
+  const target = new THREE.Vector3(
+    kart.x + Math.sin(cameraAngle)*back,
+    kart.y + 4.2,
+    kart.z + Math.cos(cameraAngle)*back
+  );
+  camera.position.lerp(target, Math.min(1, .2*frame));
+  camera.lookAt(kart.x, kart.y + 1.2, kart.z);
+  const wantFov = kart.boost > 0 ? 84 : 70 + Math.abs(kart.v)*10;
+  camera.fov += (wantFov - camera.fov) * Math.min(1, .1*frame);
+  camera.updateProjectionMatrix();
+}
+
+// ----- Finishing the race -----
+const raceOverlay = document.getElementById("raceOverlay");
+
+function finishRace() {
+  race.done = true;
+  let best = 0;
+  try { best = parseFloat(localStorage.getItem("gizmo64-best-race")) || 0; } catch(e) {}
+  const newBest = !(best > 0) || race.time < best;
+  if(newBest) { try { localStorage.setItem("gizmo64-best-race", String(race.time)); } catch(e) {} best = race.time; }
+  document.getElementById("raceText").textContent = "Your time: " + fmtTime(race.time) +
+    (newBest ? "  (a new best!)" : "  (best: " + fmtTime(best) + ")");
+  playUnlockSound();
+  flashScreen();
+  settingsOpen = true;            // pauses your inputs
+  raceOpen = true;
+  for(const k in keys) keys[k] = false;
+  raceOverlay.classList.add("open");
+  document.getElementById("raceAgain").focus();
+}
+function closeRaceDialog() {
+  settingsOpen = false;
+  raceOpen = false;
+  raceOverlay.classList.remove("open");
+  if(document.activeElement) document.activeElement.blur();
+}
+document.getElementById("raceAgain").addEventListener("click", () => { closeRaceDialog(); resetRace(); });
+document.getElementById("raceOut").addEventListener("click", () => { closeRaceDialog(); stopDriving(); });
+document.getElementById("driveReset").addEventListener("click", () => { if(driving && !settingsOpen) resetRace(); });
+document.getElementById("driveOut").addEventListener("click", () => { if(driving && !settingsOpen) stopDriving(); });
+
 // ===== CAMERA SETTINGS =====
 let cameraAngle = 0;
 let cameraHeight = 5;
@@ -3029,14 +3570,14 @@ function land() {
 }
 
 window.addEventListener("keydown", e => {
-  if(settingsOpen || e.repeat || sitState || editorMode) return;
+  if(settingsOpen || e.repeat || sitState || editorMode || driving) return;
   if(e.code === "Space") {
     if(currentCharacter === "packy" && keys.KeyC && verticalVelocity === 0) longJump();
     else doJump();
   }
   if(e.code === "KeyE") dive();
   if(e.code === "KeyB" && nearShop) openShop();
-  if(e.code === "KeyT" && nearPortal) startSitting(nearPortal);
+  if(e.code === "KeyT" && nearPortal) { if(nearPortal === "toCar") startDriving(false); else startSitting(nearPortal); }
 });
 
 // ===== BACKGROUND MUSIC =====
@@ -3132,6 +3673,13 @@ function animate() {
   // The level editor has its own camera and skips the game physics
   if(editorMode) {
     updateEditor(dt);
+    renderer.render(scene,camera);
+    return;
+  }
+
+  // Driving the race car has its own physics and chase camera
+  if(driving) {
+    updateDriving(dt, frame);
     renderer.render(scene,camera);
     return;
   }
@@ -3270,7 +3818,7 @@ function animate() {
   verticalVelocity = Math.max(verticalVelocity, -.4);   // terminal velocity, so you can't fall through clouds
   gizmo.position.y += verticalVelocity*frame;
 
-  if(currentLevel === 1 && gizmo.position.y <= 0) {
+  if((currentLevel === 1 || currentLevel === 5) && gizmo.position.y <= 0) {
     gizmo.position.y = 0;
     land();
   }
@@ -3357,7 +3905,18 @@ function animate() {
 
       const message = document.getElementById("message");
       message.textContent = cloudScore===CLOUD_TURNIP_TOTAL ? "ALL CANDY TURNIPS COLLECTED!" : "SWEET! +1 TURNIP";
+      if(cloudScore === CLOUD_TURNIP_TOTAL) unlockDesert();
       setTimeout(() => { message.textContent = ""; },1200);
+    }
+  }
+
+  // Dry Dune Desert: keep anyone on foot inside the desert
+  if(currentLevel === 5 && !driving) {
+    const ddx = gizmo.position.x - DESERT_X, ddz = gizmo.position.z - DESERT_Z;
+    const dd = Math.hypot(ddx, ddz);
+    if(dd > DESERT_LIMIT - 2) {
+      gizmo.position.x = DESERT_X + ddx/dd*(DESERT_LIMIT - 2);
+      gizmo.position.z = DESERT_Z + ddz/dd*(DESERT_LIMIT - 2);
     }
   }
 
@@ -3422,18 +3981,26 @@ function animate() {
     if(currentLevel === 1 && cloudsUnlocked &&
        Math.hypot(gizmo.position.x - PORTAL_X, gizmo.position.z - PORTAL_Z) < 2.5) {
       nearPortal = "toClouds";
-    } else if(currentLevel === 2 &&
-       Math.hypot(gizmo.position.x - CLOUD_X, gizmo.position.z - CLOUD_PORTAL_Z) < 2.5 &&
-       Math.abs(gizmo.position.y - (CLOUD_Y+1.05)) < 2) {
-      nearPortal = "toIsland";
+    } else if(currentLevel === 2 && Math.abs(gizmo.position.y - (CLOUD_Y+1.05)) < 2 &&
+       Math.min(Math.hypot(gizmo.position.x - CLOUD_X, gizmo.position.z - CLOUD_PORTAL_Z),
+                desertUnlocked ? Math.hypot(gizmo.position.x - (CLOUD_X + CLOUD_DESERT_DX), gizmo.position.z - CLOUD_PORTAL_Z) : 99) < 1.9) {
+      nearPortal = (desertUnlocked &&
+        Math.hypot(gizmo.position.x - (CLOUD_X + CLOUD_DESERT_DX), gizmo.position.z - CLOUD_PORTAL_Z) <
+        Math.hypot(gizmo.position.x - CLOUD_X, gizmo.position.z - CLOUD_PORTAL_Z)) ? "toDesert" : "toIsland";
     } else if(currentLevel === 3 && exitPos &&
        Math.hypot(gizmo.position.x - exitPos.x, gizmo.position.z - exitPos.z) < 2.5 &&
        Math.abs(gizmo.position.y - exitPos.y) < 2) {
       nearPortal = "toHouse";                               // the chair on the parkour start platform
+    } else if(currentLevel === 5 && !driving &&
+       Math.hypot(gizmo.position.x - (DESERT_X + 10), gizmo.position.z - (DESERT_Z + TRACK_R + 16)) < 2.5) {
+      nearPortal = "fromDesert";                            // the chair back to the island
+    } else if(currentLevel === 5 && !driving &&
+       Math.hypot(gizmo.position.x - kart.x, gizmo.position.z - kart.z) < 3.6) {
+      nearPortal = "toCar";                                 // walk up to the race car
     }
   }
   const portalPrompt = document.getElementById("portalPrompt");
-  portalPrompt.textContent = nearPortal === "toClouds" ? "Press T to sit in the chair" : "Press T to sit and spin back to the island";
+  portalPrompt.textContent = ({ toClouds:"Press T to sit in the chair", toDesert:"Press T to sit in the chair", toCar:"Press T to get in the race car" })[nearPortal] || "Press T to sit and spin back to the island";
   portalPrompt.style.display = nearPortal ? "block" : "none";
 
   // Sitting in a chair: spin until the warp
