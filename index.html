@@ -2566,18 +2566,19 @@ function roundRectPath(g, x, y, w, h, r) {
 function drawNameTag(canvas, text) {
   const g = canvas.getContext("2d");
   g.clearRect(0, 0, canvas.width, canvas.height);
-  g.fillStyle = "rgba(0,0,0,.55)";
-  roundRectPath(g, 4, 8, canvas.width-8, canvas.height-16, 22);
-  g.fill();
-  let size = 32;
+  let size = 40;
   g.font = "bold " + size + "px Arial";
-  while(g.measureText(text).width > canvas.width - 36 && size > 14) {
+  while(g.measureText(text).width > canvas.width - 24 && size > 16) {
     size -= 2;
     g.font = "bold " + size + "px Arial";
   }
-  g.fillStyle = "#ffffff";
   g.textAlign = "center";
   g.textBaseline = "middle";
+  g.lineJoin = "round";
+  g.lineWidth = 8;
+  g.strokeStyle = "rgba(0,0,0,.85)";            // dark outline instead of a background box
+  g.strokeText(text, canvas.width/2, canvas.height/2 + 1);
+  g.fillStyle = "#ffffff";
   g.fillText(text, canvas.width/2, canvas.height/2 + 1);
 }
 
@@ -2589,7 +2590,7 @@ function makeNameSprite(text) {
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: new THREE.CanvasTexture(canvas), transparent:true, depthTest:false, fog:false
   }));
-  sprite.scale.set(3.6, .9, 1);
+  sprite.scale.set(2.4, .6, 1);
   sprite.renderOrder = 10;
   sprite.userData.canvas = canvas;
   return sprite;
@@ -2667,6 +2668,16 @@ const ownTag = { bubble:null, bubbleTimer:0 };
 const ownLabel = makeNameSprite(playerName);
 ownLabel.position.set(0, 4.4, 0);
 gizmo.add(ownLabel);
+
+// Option in Settings: don't show my own name tag to me (other players still see it)
+let hideOwnName = false;
+try { hideOwnName = localStorage.getItem("gizmo64-hide-own-name") === "1"; } catch(e) {}
+ownLabel.visible = !hideOwnName;
+function setHideOwnName(hide) {
+  hideOwnName = !!hide;
+  ownLabel.visible = !hideOwnName;
+  try { localStorage.setItem("gizmo64-hide-own-name", hideOwnName ? "1" : "0"); } catch(e) {}
+}
 
 function setPlayerName(name) {
   const clean = cleanName(name);
@@ -3500,6 +3511,7 @@ ui.innerHTML = `
   <input id="mpUser" maxlength="16" autocomplete="off" placeholder="Username">
   <button id="mpUserSave">Save username</button>
   <p id="mpUserNote" style="margin:0 0 6px;font-size:13px">This is the name other players see above your head and in chat.</p>
+  <label style="display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px;cursor:pointer"><input type="checkbox" id="mpHideOwn"> Hide my own username from me (other players still see it)</label>
   <h3 style="margin-top:18px">Multiplayer</h3>
   <p id="mpStatus" role="status" style="margin:0 0 10px;font-weight:bold">Connecting...</p>
   <input id="mpName" placeholder="Room name" maxlength="40" autocomplete="off">
@@ -3508,6 +3520,7 @@ ui.innerHTML = `
   <button id="mpCreate">Create room</button>
   <button id="mpPublic">Back to public room</button>`;
 ui.querySelectorAll("input,button").forEach(el => {
+  if (el.type === "checkbox") return;
   el.style.cssText = "width:100%;margin-bottom:8px;padding:9px;border-radius:8px;border:2px solid #78421e;font:inherit";
 });
 document.getElementById("settingsPanel").appendChild(ui);
@@ -3520,6 +3533,8 @@ $("mpUserSave").onclick = () => {
     : "Use 2 to 16 letters, numbers, spaces, _ - or .";
   if (ok) $("mpUser").value = playerName;
 };
+$("mpHideOwn").checked = hideOwnName;
+$("mpHideOwn").onchange = e => setHideOwnName(e.target.checked);
 
 // ----- Top-left HUD: which room you're in and how many players are with you -----
 const hud = document.createElement("div");
